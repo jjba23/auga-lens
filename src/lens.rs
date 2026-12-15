@@ -79,6 +79,17 @@ pub fn is_open() -> bool {
     CURRENT.with(|current| current.borrow().is_some())
 }
 
+/// The display's monitors changed while an overlay may be up: an output came
+/// or went, or its resolution or scale changed.  The overlay refreshes what it
+/// is showing; a process with no overlay does nothing.
+pub fn monitors_changed() {
+    let overlay = CURRENT.with(|current| current.borrow().clone());
+
+    if let Some(overlay) = overlay {
+        overlay.refresh_monitors();
+    }
+}
+
 /// Close the overlay that is open, if one is: a second interactive command
 /// replaces what the first one left.
 pub fn close_current() {
@@ -105,6 +116,11 @@ struct State {
     pointer: Option<(f64, f64)>,
     zoom: f64,
     settings: Settings,
+    /// The monitor the overlay was opened on, and the connector its capture
+    /// was taken from: the two are resolved together so a capture never shows
+    /// a screen the lens is not on.
+    monitor: Option<gdk::Monitor>,
+    connector: Option<String>,
 }
 
 impl LensOverlay {
@@ -118,10 +134,23 @@ impl LensOverlay {
         mode: Mode,
         factor: Option<f64>,
     ) -> Result<Self, String> {
-        let frame = capture::capture(
-            settings.output.as_deref(),
-            settings.capture_command.as_deref(),
-        )?;
+        // One monitor for the capture and for the surface that shows it: the
+        // connector `#:output` names when it is connected, and the display's
+        // first monitor otherwise.  A named connector that is not there is
+        // worth a line, not a lens over nothing.
+        let monitor = surface::resolve_monitor(settings.output.as_deref());
+
+        if let Some(named) = settings.output.as_deref()
+            && surface::monitor_for(Some(named)).is_none()
+            && let Some(fallback) = surface::connector(monitor.as_ref())
+        {
+            eprintln!(
+                "auga: output '{named}' is not connected; capturing and drawing on {fallback}"
+            );
+        }
+
+        let connector = surface::connector(monitor.as_ref());
+        let frame = capture::capture(connector.as_deref(), settings.capture_command.as_deref())?;
         let surface = frame.to_cairo()?;
         let window = surface::window(application, mode.namespace(), mode.title());
         let area = gtk::DrawingArea::new();
@@ -144,7 +173,7 @@ impl LensOverlay {
                 window.init_layer_shell();
                 window.set_namespace(Some(mode.namespace()));
                 window.set_layer(surface::layer_of(settings.layer));
-                window.set_monitor(surface::monitor_for(settings.output.as_deref()).as_ref());
+                window.set_monitor(monitor.as_ref());
                 window.set_exclusive_zone(0);
                 // Anchored to all four edges, the surface is the size of the
                 // output.
@@ -178,6 +207,8 @@ impl LensOverlay {
             pointer: None,
             zoom,
             settings: settings.clone(),
+            monitor,
+            connector,
         }));
 
         let draw_state = Rc::downgrade(&state);
@@ -325,6 +356,37 @@ impl LensOverlay {
         area.grab_focus();
 
         Ok(overlay)
+    }
+
+    /// A monitor or resolution change while the overlay is up: follow the
+    /// monitor the settings resolve to now and take the capture again, so the
+    /// glass shows the screen as it is after the change.
+    fn refresh_monitors(&self) {
+        let (window, monitor) = {
+            let mut state = self.inner.borrow_mut();
+            let monitor = surface::resolve_monitor(state.settings.output.as_deref());
+
+            state.connector = surface::connector(monitor.as_ref());
+            state.monitor = monitor.clone();
+
+            (state.window.clone(), monitor)
+        };
+
+        // The monitor is set again even when it is the same object: a mode or
+        // scale change does not replace it, and remapping the layer surface is
+        // what asks the compositor for the output as it is now.
+        #[cfg(feature = "layer-shell")]
+        if crate::layer_shell_available() {
+            window.set_monitor(monitor.as_ref());
+        }
+
+        #[cfg(not(feature = "layer-shell"))]
+        let _ = (window, monitor);
+
+        let mut state = self.inner.borrow_mut();
+
+        state.recapture();
+        state.area.queue_draw();
     }
 
     pub fn close(&self) {
@@ -523,7 +585,7 @@ impl State {
     /// Take a fresh capture, for a screen that moved under the frozen frame.
     fn recapture(&mut self) {
         match capture::capture(
-            self.settings.output.as_deref(),
+            self.connector.as_deref(),
             self.settings.capture_command.as_deref(),
         )
         .and_then(|frame| {

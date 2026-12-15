@@ -10,12 +10,88 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 * Unreleased
 
+Nothing yet. This is where the next release's entries will go.
+
+* v0.1.1 (2026-12-15)
+
+** Changed
+
+- *Monitors, resolution and scale.*  The lens, the zoom and the picker resolve
+  one monitor — the connector =#:output= names when it is connected, the
+  display's first monitor otherwise — and both capture it (=grim -o CONNECTOR=)
+  and place the overlay on it, so a capture never shows a screen the lens is
+  not on.  A =#:output= that is not connected falls back to the first monitor
+  and says which one on stderr instead of failing or drawing over nothing.
+
+  The display's monitor model is watched (the monitor list, and each monitor's
+  geometry, scale and invalidate signals): when an output connects or goes, or
+  its geometry or scale changes, every card is placed again on the monitor the
+  settings resolve to and its layer surface is remapped so the compositor
+  arranges it against the output as it is now — an OSD card in the corner of a
+  screen that just changed resolution lands in the corner of the new one — and
+  an open overlay remaps to the new output size and takes a fresh capture.
+  Verified on niri: switching the output to 1280x720 and back with the lens
+  open left the rim 502 physical pixels at each mode and put the card at
+  (965,72) on the small output and (1941,72) again on the restored one.
+
+- *Settings and stylesheets that are watched before they exist.*  The settings
+  file and the stylesheet it names are watched by path, not only when they
+  exist: a settings file written for the first time after the daemon started,
+  and a stylesheet created later, are picked up like any other save.
+
+- *The key reader follows the HUD switch.*  The keyboard is read only while
+  =#:key-hud?= is on: no input device is opened while the HUD is off, a save
+  that turns it on starts the reader, one that turns it off retires it, and one
+  that names other =#:input-devices= restarts it.
+
+- *The docs.*  =README.org= is proper Org — one code markup, aligned tables,
+  =org-lint= clean, exports to HTML — with a new section on monitors,
+  resolution and scale, the live reload and the headless check brought up to
+  date, and no comparison with another operating system anywhere;
+  =NEWS.org= is converted the same way.
+
 ** Fixed
 
-- `scripts/headless-check.sh` takes the headless compositor's whole process
+- Saving the stylesheet alone did not re-theme a running daemon: the settings
+  had not changed, so the CSS was never applied.  The stylesheet is now
+  re-applied on every read, before the "did anything change?" return.
+
+- =scripts/headless-check.sh= takes the headless compositor's whole process
   group down when a run ends or fails: cage does not let go of its child on
   SIGTERM, so a failed run could leave the compositor and its backdrop player
-  behind.  No program code changed.
+  behind.
+
+** Verified
+
+- =cargo fmt --all --check=, =cargo clippy --all-targets --offline -- -D
+  warnings= and =cargo test --offline --locked= on this tree: 42 library tests,
+  4 command-line tests and the harness-less =config= test; the four-combination
+  feature matrix passes clippy with warnings fatal; =scripts/release.sh check=
+  and =maak version-check= agree on the version.
+- =scripts/headless-check.sh= passes 50 assertions in a headless =cage=
+  session.  The new ones on top of v0.1.0: a lens on a =#:output= that names
+  the connected output, and on one that names nothing (it falls back and says
+  so); a stylesheet created after the daemon started re-themes the card, and so
+  does saving it again; a daemon started on a settings file that is not there
+  yet picks it up when it is written; the key reader does not run while
+  =#:key-hud? #f=, starts when a save turns it on and the recorded keys show,
+  and the HUD hides when a save turns it off again.
+- On the live niri session: the output mode switch described above, an OSD
+  card visible across the mode change, and the previous session's checks (OSD
+  anchored top-right below the bar, lens rim 502 px for 400 logical at scale
+  1.25, picker copied what it showed, key HUD centred at the bottom, control
+  =--osd= and =--quit= answered).
+- =org-lint= reports no issue in =README.org= or =NEWS.org=, and =README.org=
+  exports to HTML with =org-html-export-to-html=.
+
+** Not verified
+
+- a multi-monitor session: the named-output and missing-output paths are
+  tested, and the fallback to the first monitor with it, but two outputs side
+  by side were not available on this machine.
+- a key press through a real kernel input device, and the volume and
+  brightness watchers against a live sink or backlight (unchanged from v0.1.0).
+- a package build through Guix, Nix or the four distribution recipes.
 
 * v0.1.0 (2026-12-15)
 
@@ -26,136 +102,136 @@ GNU Guile Scheme settings file it evaluates itself.
 
 ** Added
 
-- *The lens* (`auga --lens`).  A circle (or square, `#:lens-shape`) around the
+- *The lens* (=auga --lens=).  A circle (or square, =#:lens-shape=) around the
   pointer that magnifies what is under it: the pointer drags it, the wheel
-  changes how much it magnifies (`#:lens-zoom`), `#:lens-size` is its diameter,
-  `#:lens-border` its rim, `#:lens-dim` how far the rest of the output is
-  darkened, `#:lens-crosshair?` the crosshair through its middle.  A colour chip
-  under the lens reads the colour under the pointer as hex, rgb or hsl, and `c`
+  changes how much it magnifies (=#:lens-zoom=), =#:lens-size= is its diameter,
+  =#:lens-border= its rim, =#:lens-dim= how far the rest of the output is
+  darkened, =#:lens-crosshair?= the crosshair through its middle.  A colour chip
+  under the lens reads the colour under the pointer as hex, rgb or hsl, and =c=
   copies it.
-- *The full-screen zoom* (`auga --zoom [FACTOR]`).  The whole output magnified
-  around the pointer — the pointer pans, the wheel zooms, `#:zoom-factor`,
-  `#:zoom-min`, `#:zoom-max` and `#:zoom-step` say how far and how fast.
-- *The colour picker* (`auga --pick`).  The lens again at `#:picker-zoom`, with
-  the captured pixels drawn as a grid (`#:picker-grid?`, `g` toggles it) and the
-  pixel being read boxed in the accent colour.  A click, Enter or `c` copies the
-  colour in `#:picker-format` (`'hex`, `'rgb` or `'hsl`) and prints it; the
-  picker closes, so a keybinding is one command.  With `#:copy-command` the
+- *The full-screen zoom* (=auga --zoom [FACTOR]=).  The whole output magnified
+  around the pointer — the pointer pans, the wheel zooms, =#:zoom-factor=,
+  =#:zoom-min=, =#:zoom-max= and =#:zoom-step= say how far and how fast.
+- *The colour picker* (=auga --pick=).  The lens again at =#:picker-zoom=, with
+  the captured pixels drawn as a grid (=#:picker-grid?=, =g= toggles it) and the
+  pixel being read boxed in the accent colour.  A click, Enter or =c= copies the
+  colour in =#:picker-format= (='hex=, ='rgb= or ='hsl=) and prints it; the
+  picker closes, so a keybinding is one command.  With =#:copy-command= the
   text goes to that program's stdin instead of the GDK clipboard.
-- *The key HUD* (`auga --key-hud`, or the bare `auga` daemon).  Reads the key
-  events from `/dev/input/event*` and shows the keys being pressed as pills:
+- *The key HUD* (=auga --key-hud=, or the bare =auga= daemon).  Reads the key
+  events from =/dev/input/event*= and shows the keys being pressed as pills:
   the held modifiers once each in reading order (Ctrl, Alt, Shift, Super), then
   the other held keys in the order they went down.  A tap lingers for
-  `#:key-hud-timeout` after the last release so a key struck between two frames
-  is still seen; `#:key-hud-position`, `#:key-hud-size` and `#:key-hud?`
-  configure it.  Unset reads every readable `/dev/input/event*`;
-  `#:input-devices` names one device or a list (for a session whose second
+  =#:key-hud-timeout= after the last release so a key struck between two frames
+  is still seen; =#:key-hud-position=, =#:key-hud-size= and =#:key-hud?=
+  configure it.  Unset reads every readable =/dev/input/event*=;
+  =#:input-devices= names one device or a list (for a session whose second
   keyboard is a barcode scanner or a presentation clicker that should not be
   shown).  No input device is readable?  The rest of auga still runs and a line
   on stderr says why the HUD is off.
-- *The volume and brightness OSD*.  The macOS-style card: an icon, a level, the
-  name, and gone after `#:osd-timeout`.  The daemon watches the backlight in
-  `/sys/class/backlight` and the default sink through `pactl subscribe` /
-  `pactl get-sink-volume` (or `wpctl` on a WirePlumber session), and draws one
-  whenever either moves — whoever moved it.  `auga --osd volume 40`,
-  `auga --osd brightness 70`, `auga --osd microphone mute` and any word at all
+- *The volume and brightness OSD*.  The volume and brightness card: an icon, a level, the
+  name, and gone after =#:osd-timeout=.  The daemon watches the backlight in
+  =/sys/class/backlight= and the default sink through =pactl subscribe= /
+  =pactl get-sink-volume= (or =wpctl= on a WirePlumber session), and draws one
+  whenever either moves — whoever moved it.  =auga --osd volume 40=,
+  =auga --osd brightness 70=, =auga --osd microphone mute= and any word at all
   show one on demand, for a keybinding that changed the level itself.
-  `#:osd-position`, `#:osd-size`, `#:osd-timeout`, `#:osd?`,
-  `#:watch-brightness?` and `#:watch-volume?` configure it.
-- *The capture the three interactive modes draw from*.  One `grim` run when the
-  overlay opens (`grim -o CONNECTOR -` for `#:output`, `grim -` otherwise),
-  decoded by gdk-pixbuf; `#:capture-command` names another program that writes
-  a PNG to stdout.  `r` takes a fresh capture while the overlay is up.
-- *The settings language*: `(auga config)` with `(auga! ...)`, `auga-settings`,
-  `auga-reset!`, `auga-defaults`, `auga-expand` and the name lists
-  `auga-positions`, `auga-shapes`, `auga-formats` and `auga-layers`.  A name
+  =#:osd-position=, =#:osd-size=, =#:osd-timeout=, =#:osd?=,
+  =#:watch-brightness?= and =#:watch-volume?= configure it.
+- *The capture the three interactive modes draw from*.  One =grim= run when the
+  overlay opens (=grim -o CONNECTOR -= for =#:output=, =grim -= otherwise),
+  decoded by gdk-pixbuf; =#:capture-command= names another program that writes
+  a PNG to stdout.  =r= takes a fresh capture while the overlay is up.
+- *The settings language*: =(auga config)= with =(auga! ...)=, =auga-settings=,
+  =auga-reset!=, =auga-defaults=, =auga-expand= and the name lists
+  =auga-positions=, =auga-shapes=, =auga-formats= and =auga-layers=.  A name
   may be a symbol or a string in any case; a name that is wrong is reported
   with the names that would have worked; a key the language does not know is
-  ignored; `#f` turns a boolean off and names no file or output.  The file is
+  ignored; =#f= turns a boolean off and names no file or output.  The file is
   watched: a save re-themes the running surfaces, and a broken save is reported
   while the previous settings stay in force.
-- *The command line*: `--lens`, `--zoom [FACTOR]`, `--pick`, `--key-hud`,
-  `--osd KIND [LEVEL] [DETAIL]`, `--reload`, `--quit`, `--config PATH`,
-  `--print-config`, `--style-css FILE`, `--help`, `--version`.  A running
+- *The command line*: =--lens=, =--zoom [FACTOR]=, =--pick=, =--key-hud=,
+  =--osd KIND [LEVEL] [DETAIL]=, =--reload=, =--quit=, =--config PATH=,
+  =--print-config=, =--style-css FILE=, =--help=, =--version=.  A running
   daemon is a single-instance GApplication, so the interactive verbs are
-  forwarded to it; a one-shot invocation (`--osd`, `--lens`, `--pick`, ...)
+  forwarded to it; a one-shot invocation (=--osd=, =--lens=, =--pick=, ...)
   exits when its surface is gone.
-- *The control interface*, `org.jointhefreeworld.auga.Control` at
-  `/org/jointhefreeworld/auga/Control`: `Reload()`, `ShowOsd(kind, level,
-  detail, muted)` and `Quit()`.  The three verbs that have an answer —
-  `--reload`, `--osd` and `--quit` — ask the running daemon over it and exit
+- *The control interface*, =org.jointhefreeworld.auga.Control= at
+  =/org/jointhefreeworld/auga/Control=: =Reload()=, `ShowOsd(kind, level,
+  detail, muted)= and =Quit()`.  The three verbs that have an answer —
+  =--reload=, =--osd= and =--quit= — ask the running daemon over it and exit
   with its answer (1 when the settings file raised or the OSD is off, 0
   otherwise), so a keybinding or a script gets a real result instead of a
   forwarded request whose outcome it cannot see.  With no daemon running,
-  `--osd` draws its own one-shot card, `--reload` reads the named settings
-  file and answers from that, and `--quit` is a quiet 0.
-- *`scripts/headless-check.sh`*, which runs the built program in a headless
-  `cage` session (wlroots' headless backend) over a flat backdrop and reads the
-  pixels back with `grim`: the OSD card and its one-shot exit, the lens, the
+  =--osd= draws its own one-shot card, =--reload= reads the named settings
+  file and answers from that, and =--quit= is a quiet 0.
+- *=scripts/headless-check.sh=*, which runs the built program in a headless
+  =cage= session (wlroots' headless backend) over a flat backdrop and reads the
+  pixels back with =grim=: the OSD card and its one-shot exit, the lens, the
   zoom, the picker's grid and copy path, the key HUD from a recorded event
-  stream named by `#:input-devices`, and the resident daemon's live reload,
-  re-theme, broken save and `--quit`.  The session bus and every XDG directory
+  stream named by =#:input-devices=, and the resident daemon's live reload,
+  re-theme, broken save and =--quit=.  The session bus and every XDG directory
   are private to the run.
-- *Packaging for six distributions*: `guix.scm` and `default.nix` beside
-  `packaging/` (debhelper, PKGBUILD, xbps-src template, RPM spec), all staging
-  the tree `scripts/install.sh` produces, and `scripts/distro-build.sh` to build
-  each recipe in its own container.  Two Cargo features (`guile`,
-  `layer-shell`) let a build drop libguile or gtk4-layer-shell.
+- *Packaging for six distributions*: =guix.scm= and =default.nix= beside
+  =packaging/= (debhelper, PKGBUILD, xbps-src template, RPM spec), all staging
+  the tree =scripts/install.sh= produces, and =scripts/distro-build.sh= to build
+  each recipe in its own container.  Two Cargo features (=guile=,
+  =layer-shell=) let a build drop libguile or gtk4-layer-shell.
 
 ** Verified
 
-- `cargo fmt --all --check`, `cargo clippy --all-targets --offline -- -D
-  warnings` and `cargo test --offline --locked` on this tree: 42 library tests,
-  4 command-line tests and the harness-less `config` test (a complete settings
+- =cargo fmt --all --check=, `cargo clippy --all-targets --offline -- -D
+  warnings= and =cargo test --offline --locked` on this tree: 42 library tests,
+  4 command-line tests and the harness-less =config= test (a complete settings
   file read key by key through libguile, the defaults compared to
-  `Settings::default()`, symbols and strings accepted in any case, bounds
+  =Settings::default()=, symbols and strings accepted in any case, bounds
   clamped, eleven wrong values refused with their messages, an input device
-  list, a raising file and a missing file, and `--print-config` run headless
+  list, a raising file and a missing file, and =--print-config= run headless
   for all three).
-- The feature matrix: default, `--no-default-features`,
-  `--no-default-features --features guile` and `--no-default-features
+- The feature matrix: default, =--no-default-features=,
+  =--no-default-features --features guile= and `--no-default-features
   --features layer-shell` all pass clippy with warnings fatal.
 - *The headless check, against a real layer-shell compositor with no GPU*:
-  `scripts/headless-check.sh` passed 35 assertions in a headless `cage`
-  session, run twice.  It checks with pixels read back by `grim`: the OSD card
+  =scripts/headless-check.sh= passed 35 assertions in a headless =cage=
+  session, run twice.  It checks with pixels read back by =grim=: the OSD card
   is drawn with its accent bar and its one-shot process exits when the card
   times out; the lens magnifies the square, dims the rest to 0.65, draws its
   accent rim and readout chip, and closes on Escape; the full-screen zoom draws
-  the square three times as wide and a `+` press moves the edge by the
+  the square three times as wide and a =+= press moves the edge by the
   configured step; the picker magnifies, draws the pixel grid (338 distinct
-  colours in a lens crop, 289 with `g` off), copies the colour under the
-  crosshair through `#:copy-command`, prints it on stdout and closes on `c`;
-  the key HUD, read from a recorded `input_event` stream named by
-  `#:input-devices`, draws the held modifiers in the accent and the key names,
+  colours in a lens crop, 289 with =g= off), copies the colour under the
+  crosshair through =#:copy-command=, prints it on stdout and closes on =c=;
+  the key HUD, read from a recorded =input_event= stream named by
+  =#:input-devices=, draws the held modifiers in the accent and the key names,
   and hides when a save turns it off; and the resident daemon reloads on save,
   wears a changed accent on its next card, reports a broken save while staying
-  up (with `--reload` exiting 1), recovers when the file is valid again, and
-  stops on `--quit`.
+  up (with =--reload= exiting 1), recovers when the file is valid again, and
+  stops on =--quit=.
 - *A live niri session* (eDP-1 at 2256×1504, scale 1.25), against the desktop
   itself: the OSD card lands in the top-right below the waybar and the
   one-shot exits; the lens draws its 400-logical-pixel rim at 502 physical
-  pixels and dims the screen outside it; Escape and `c` close the lens and the
+  pixels and dims the screen outside it; Escape and =c= close the lens and the
   picker; the picker copied, displayed and printed the same colour; the key HUD
   sits centred at the bottom of the output (card centre x 1127.5 of 2256, 16 px
   above the bottom edge for a 12-logical-pixel margin at scale 1.25); the
-  control interface answered `--osd` and `--quit`.
+  control interface answered =--osd= and =--quit=.
 - Two bugs were found by that testing and fixed before the release: the Linux
-  `input_event` reader counted a `timeval` twice (32 bytes instead of 16) and
-  skipped every real record, and `MainContext::invoke` could run GTK work on
-  the reader thread when the main context had no owner (`on_main_thread` now
+  =input_event= reader counted a =timeval= twice (32 bytes instead of 16) and
+  skipped every real record, and =MainContext::invoke= could run GTK work on
+  the reader thread when the main context had no owner (=on_main_thread= now
   uses an idle source).  The OSD's lifetime also starts now when its frame has
   been painted rather than when it was asked for, so a slow first start cannot
   hide the card before it is drawn.
-- `auga --version` and `auga --print-config` run with no display and no
+- =auga --version= and =auga --print-config= run with no display and no
   compositor.
 
 ** Not verified
 
 - a key press through a real kernel input device: the key HUD was verified
   from a recorded event stream on the same read-and-decode path, and from the
-  readable `/dev/input/event*` devices this machine opens, but no physical key
+  readable =/dev/input/event*= devices this machine opens, but no physical key
   was injected into them.
 - the volume and brightness watchers against a live backlight or sound server:
-  the sysfs and `pactl`/`wpctl` parsers are unit-tested, and the daemon ran
+  the sysfs and =pactl=/=wpctl= parsers are unit-tested, and the daemon ran
   with the watchers off; no sink or backlight changed during the checks.
 - a package build through Guix, Nix or the four distribution recipes.

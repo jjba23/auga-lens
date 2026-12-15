@@ -66,7 +66,7 @@
      "Auga draws the overlays a desktop reaches for while presenting: a
 magnifying lens that follows the pointer, a full-screen zoom, a colour picker
 with a magnified pixel grid, a HUD that shows the keys being pressed, and the
-macOS-style card a volume or brightness change asks for.  It is configured with
+the card a brightness or volume change asks for.  It is configured with
 its own Scheme settings, evaluated in-process by libguile.")
     (license license:expat)))
 

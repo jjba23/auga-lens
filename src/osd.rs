@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
-//! The macOS-style card a volume or brightness change asks for.
+//! The card a volume or brightness change asks for.
 //!
 //! A card in a corner: an icon, a level, the name of what moved, and gone after
 //! a second or two.  The daemon watches the backlight and the default sink with
@@ -18,6 +18,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use gtk::gdk;
 use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
@@ -267,6 +268,9 @@ struct State {
     top_margin: i32,
     layer: SurfaceLayer,
     output: Option<String>,
+    /// The monitor the surface was last placed on: `set_monitor` remaps a
+    /// mapped surface, so it is only called when this is not the one resolved.
+    monitor: Option<gdk::Monitor>,
     layered: bool,
     /// What the card is showing, so a settings reload can repaint it.
     painted: Option<Osd>,
@@ -362,6 +366,7 @@ impl OsdSurface {
                 top_margin: settings.top_margin,
                 layer: settings.layer,
                 output: settings.output.clone(),
+                monitor: None,
                 layered,
                 painted: None,
             })),
@@ -393,6 +398,15 @@ impl OsdSurface {
         self.inner.borrow().window.is_visible()
     }
 
+    /// Place the surface again: what a monitor connected, gone or changed
+    /// means for a card that is already built.  The monitor is set again even
+    /// when it is the same object, because a resolution change does not
+    /// replace the monitor: remapping is what makes the compositor arrange the
+    /// surface against the output as it is now.
+    pub fn reposition(&self) {
+        self.place(true);
+    }
+
     /// Apply everything a settings file decides about the card: whether it is
     /// drawn at all, how big and how long it lives, and where it sits.
     pub fn apply_settings(&self, settings: &Settings) {
@@ -419,7 +433,7 @@ impl OsdSurface {
             state.painted.clone()
         };
 
-        self.place();
+        self.place(false);
 
         // A reload while a card is on screen repaints it at the new size, so
         // the card that is up is always the card the settings describe.
@@ -588,7 +602,7 @@ impl OsdSurface {
         self.inner.borrow_mut().source = Some(pending);
     }
 
-    fn place(&self) {
+    fn place(&self, force: bool) {
         let (layered, window, position, margin, top_margin, layer, output) = {
             let state = self.inner.borrow();
 
@@ -609,16 +623,37 @@ impl OsdSurface {
 
         #[cfg(feature = "layer-shell")]
         {
-            window.set_layer(surface::layer_of(layer));
             let monitor = surface::monitor_for(output.as_deref());
+            let changed = {
+                let mut state = self.inner.borrow_mut();
+                let changed = state.monitor != monitor;
 
-            window.set_monitor(monitor.as_ref());
+                if changed {
+                    state.monitor = monitor.clone();
+                }
+
+                changed
+            };
+
+            window.set_layer(surface::layer_of(layer));
+
+            // `set_monitor` remaps a surface that is already mapped, so a
+            // settings reload only calls it when the monitor changed; a
+            // monitor event forces it, since a resolution change keeps the
+            // same monitor object.
+            if changed || force {
+                window.set_monitor(monitor.as_ref());
+            }
+
             surface::place(&window, position, margin, top_margin);
         }
 
         #[cfg(not(feature = "layer-shell"))]
         {
-            let _ = (window, position, margin, top_margin, layer, output);
+            let _ = (window, position, margin, top_margin, layer, output, force);
+            // The monitor is a placement detail of layer shell; the field is
+            // still read so a build without it does not carry a dead one.
+            let _ = self.inner.borrow().monitor.is_some();
         }
     }
 }
@@ -761,7 +796,7 @@ mod tests {
     }
 
     #[test]
-    fn a_watcher_s_reading_becomes_the_card_macos_draws() {
+    fn a_watcher_s_reading_becomes_the_card_a_volume_change_asks_for() {
         assert_eq!(
             Osd::from_level(
                 Kind::Volume,

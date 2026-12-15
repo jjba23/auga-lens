@@ -116,13 +116,20 @@ thread_local! {
     /// The hold that keeps the resident daemon running with no window up.
     static HOLD: RefCell<Option<gio::ApplicationHoldGuard>> = const { RefCell::new(None) };
     static WATCHER: RefCell<Option<levels::Watcher>> = const { RefCell::new(None) };
+    /// Whether this process is the resident daemon: a save only starts or
+    /// retires the key reader while one is running.
+    static DAEMON: Cell<bool> = const { Cell::new(false) };
+    /// Whether the display's monitors are being watched.
+    static MONITORS_WATCHED: Cell<bool> = const { Cell::new(false) };
     /// The control object the resident daemon exports, kept alive for as long
     /// as the daemon runs: dropping it unregisters the interface.
     static CONTROL: RefCell<Option<gio::RegistrationId>> = const { RefCell::new(None) };
     static KEY_LISTENER: Cell<bool> = const { Cell::new(false) };
     /// The input devices the listener is reading, and a generation that
     /// retires a listener whose devices a reload replaced.
-    static INPUT_DEVICES: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+    /// The devices the key HUD wants to read, or `None` when the HUD is off
+    /// and no reader should be running.
+    static INPUT_DEVICES: RefCell<Option<Vec<PathBuf>>> = const { RefCell::new(None) };
     static INPUT_GENERATION: Cell<u64> = const { Cell::new(0) };
     /// The code a one-shot invocation exits with when something it asked for
     /// could not be done.
@@ -558,6 +565,11 @@ fn apply_settings(mut settings: Settings) -> bool {
         true
     });
 
+    // The stylesheet file can have changed while not one setting did, and the
+    // watch that caught the save calls this with the same settings: the CSS is
+    // applied on every read, before the "did anything change?" return.
+    stylesheet::apply(&settings);
+
     if !changed {
         return false;
     }
@@ -565,8 +577,6 @@ fn apply_settings(mut settings: Settings) -> bool {
     for warning in warnings {
         eprintln!("auga: {warning}");
     }
-
-    stylesheet::apply(&settings);
 
     if let Some(surface) = OsdSurface::current() {
         surface.apply_settings(&settings);
@@ -578,8 +588,8 @@ fn apply_settings(mut settings: Settings) -> bool {
 
     update_watchers(&settings);
 
-    // A reload may name other input devices for the key HUD.
-    if KEY_LISTENER.get() {
+    // A reload may turn the key HUD on or off, or name other input devices.
+    if DAEMON.get() {
         start_key_listener(&settings);
     }
 
@@ -622,7 +632,9 @@ fn watch_config() {
         paths.push(stylesheet);
     }
 
-    paths.retain(|path| path.is_file());
+    // A file that does not exist yet is watched all the same: creating the
+    // settings file (or the stylesheet it names) for the first time is a save
+    // like any other, and ought not to need a restart.
 
     if WATCHED.with(|watched| *watched.borrow() == paths) {
         return;
@@ -690,6 +702,22 @@ fn print_config(options: &Options) -> ExitCode {
 fn activate(application: &gtk::Application) {
     APPLICATION.with(|slot| *slot.borrow_mut() = Some(application.clone()));
 
+    // A monitor can arrive after the settings file named it, and a resolution
+    // or a scale can change under a card that is already on screen: place the
+    // cards again when the display's monitors change.  (The interactive
+    // overlay asks for a fresh capture on its own.)
+    if !MONITORS_WATCHED.replace(true) {
+        auga::on_monitors_changed(|| {
+            if let Some(surface) = OsdSurface::current() {
+                surface.reposition();
+            }
+
+            if let Some(surface) = KeyHudSurface::current() {
+                surface.reposition();
+            }
+        });
+    }
+
     let command = PENDING.with(|pending| pending.borrow_mut().take());
     let settings = current_settings();
 
@@ -742,6 +770,8 @@ fn export_control(application: &gtk::Application) {
 /// The resident pieces: the OSD card, the key HUD, the keyboard reader and the
 /// two watchers.  Started once; a later activation only updates them.
 fn ensure_daemon(application: &gtk::Application, settings: &Settings) {
+    DAEMON.set(true);
+
     let first = OsdSurface::current().is_none() && KeyHudSurface::current().is_none();
 
     if first {
@@ -811,13 +841,21 @@ fn maybe_quit(application: &gtk::Application) {
 }
 
 /// Start the keyboard reader: every key press and release becomes a key HUD
-/// event on the thread that owns GTK.  A reload that names other devices
-/// starts a reader for them and retires the one before, whose events are no
-/// longer the ones the settings describe.
+/// event on the thread that owns GTK.
+///
+/// The reader runs only while `#:key-hud?` is on: a session that turned the
+/// HUD off never opens an input device.  A save that names other devices (or
+/// turns the HUD on) starts a reader and retires the one before by generation,
+/// whose events the handler drops; a save that turns the HUD off retires it
+/// and starts nothing.
 fn start_key_listener(settings: &Settings) {
-    let wanted = settings.input_devices.clone();
+    let wanted = if settings.key_hud {
+        Some(settings.input_devices.clone())
+    } else {
+        None
+    };
 
-    if KEY_LISTENER.get() && INPUT_DEVICES.with(|current| *current.borrow() == wanted) {
+    if INPUT_DEVICES.with(|current| *current.borrow() == wanted) {
         return;
     }
 
@@ -825,6 +863,13 @@ fn start_key_listener(settings: &Settings) {
 
     INPUT_GENERATION.set(generation);
     INPUT_DEVICES.with(|current| *current.borrow_mut() = wanted.clone());
+
+    let Some(devices) = wanted else {
+        KEY_LISTENER.set(false);
+
+        return;
+    };
+
     KEY_LISTENER.set(true);
 
     match keys::listen(
@@ -835,13 +880,15 @@ fn start_key_listener(settings: &Settings) {
                 }
             });
         },
-        &wanted,
+        &devices,
     ) {
         Ok(count) => eprintln!("auga: key HUD listening to {count} input device(s)"),
         Err(message) => {
             KEY_LISTENER.set(false);
-            INPUT_DEVICES.with(|current| current.borrow_mut().clear());
             eprintln!("auga: {message}");
+            // Let the next activation, or a later save, try again: devices
+            // that could not be read are not "already listening".
+            INPUT_DEVICES.with(|current| *current.borrow_mut() = None);
         }
     }
 }

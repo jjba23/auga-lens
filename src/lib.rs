@@ -8,7 +8,7 @@
 //! auga is one program with four faces: a magnifying lens that follows the
 //! pointer, a full-screen zoom, a colour picker with a magnified pixel grid,
 //! and the two cards the session draws on its own — a HUD for the keys being
-//! pressed and the macOS-style volume and brightness OSD.  It reads its own
+//! pressed and the volume and brightness OSD.  It reads its own
 //! Scheme settings with libguile, and has no dependency on a shell or a bar
 //! crate.
 
@@ -224,6 +224,19 @@ thread_local! {
 
 pub fn set_idle_hook(hook: impl Fn() + 'static) {
     IDLE_HOOK.with(|slot| *slot.borrow_mut() = Some(Rc::new(hook)));
+}
+
+/// Ask for `hook` to be called whenever the display's monitors change: an
+/// output connected or gone, or its geometry, scale or configuration changed.
+///
+/// The interactive overlay asks for a fresh capture on its own when this
+/// happens, so a hook only has to deal with the cards it owns.  Register it
+/// once, on the thread that owns GTK.
+pub fn on_monitors_changed(hook: impl Fn() + 'static) {
+    surface::watch_monitors(move || {
+        hook();
+        crate::lens::monitors_changed();
+    });
 }
 
 /// Hand `callback` to the main loop from any thread.

@@ -5,7 +5,7 @@
 
 //! What the OSD watches: the backlight in sysfs and the sink's volume.
 //!
-//! macOS draws a card when the brightness or the volume moves, whoever moved
+//! A desktop draws a card when the brightness or the volume moves, whoever moved
 //! it: the key, a slider, a script.  There is no single place where a Linux
 //! session announces both, so auga reads each where its session keeps it:
 //!

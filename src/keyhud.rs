@@ -19,6 +19,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
 use gtk4 as gtk;
@@ -63,6 +64,9 @@ struct State {
     top_margin: i32,
     layer: SurfaceLayer,
     output: Option<String>,
+    /// The monitor the surface was last placed on: `set_monitor` remaps a
+    /// mapped surface, so it is only called when this is not the one resolved.
+    monitor: Option<gdk::Monitor>,
     layered: bool,
 }
 
@@ -112,6 +116,7 @@ impl KeyHudSurface {
                 top_margin: settings.top_margin,
                 layer: settings.layer,
                 output: settings.output.clone(),
+                monitor: None,
                 layered,
             })),
         };
@@ -136,6 +141,15 @@ impl KeyHudSurface {
         CURRENT.with(|current| *current.borrow_mut() = surface);
     }
 
+    /// Place the surface again: what a monitor connected, gone or changed
+    /// means for a card that is already built.  The monitor is set again even
+    /// when it is the same object, because a resolution change does not
+    /// replace the monitor: remapping is what makes the compositor arrange the
+    /// surface against the output as it is now.
+    pub fn reposition(&self) {
+        self.place(true);
+    }
+
     /// Apply everything a settings file decides about the HUD.
     pub fn apply_settings(&self, settings: &Settings) {
         {
@@ -150,7 +164,7 @@ impl KeyHudSurface {
             state.output = settings.output.clone();
         }
 
-        self.place();
+        self.place(false);
 
         // A reload that turns the HUD off also takes a HUD that is up away.
         if !settings.key_hud {
@@ -286,7 +300,7 @@ impl KeyHudSurface {
         self.inner.borrow_mut().source = Some(source);
     }
 
-    fn place(&self) {
+    fn place(&self, force: bool) {
         let (layered, window, position, margin, top_margin, layer, output) = {
             let state = self.inner.borrow();
 
@@ -307,16 +321,37 @@ impl KeyHudSurface {
 
         #[cfg(feature = "layer-shell")]
         {
-            window.set_layer(surface::layer_of(layer));
             let monitor = surface::monitor_for(output.as_deref());
+            let changed = {
+                let mut state = self.inner.borrow_mut();
+                let changed = state.monitor != monitor;
 
-            window.set_monitor(monitor.as_ref());
+                if changed {
+                    state.monitor = monitor.clone();
+                }
+
+                changed
+            };
+
+            window.set_layer(surface::layer_of(layer));
+
+            // `set_monitor` remaps a surface that is already mapped, so a
+            // settings reload only calls it when the monitor changed; a
+            // monitor event forces it, since a resolution change keeps the
+            // same monitor object.
+            if changed || force {
+                window.set_monitor(monitor.as_ref());
+            }
+
             surface::place(&window, position, margin, top_margin);
         }
 
         #[cfg(not(feature = "layer-shell"))]
         {
-            let _ = (window, position, margin, top_margin, layer, output);
+            let _ = (window, position, margin, top_margin, layer, output, force);
+            // The monitor is a placement detail of layer shell; the field is
+            // still read so a build without it does not carry a dead one.
+            let _ = self.inner.borrow().monitor.is_some();
         }
     }
 }

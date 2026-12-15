@@ -150,8 +150,19 @@ magick -size 1280x720 xc:'#202733' -fill '#ffd166' \
 
 # A solid card colour and a solid accent make the cards findable by colour:
 # #123456 is the card, #ff00ff the accent bar, modifier pills and rim.
-write_settings() { # FILE INPUT_DEVICES [ACCENT] [KEY_HUD]
+write_settings() { # FILE INPUT_DEVICES [ACCENT] [KEY_HUD] [OUTPUT] [STYLE_CSS]
   local file=$1 devices=$2 accent=${3:-"#ff00ff"} keyhud=${4:-"#t"}
+  local output=${5:-} stylesheet=${6:-}
+  local newline=$'\n' extra=""
+
+  if [[ -n "$output" ]]; then
+    extra+=" #:output \"$output\"$newline"
+  fi
+
+  if [[ -n "$stylesheet" ]]; then
+    extra+=" #:style-css \"$stylesheet\"$newline"
+  fi
+
   cat >"$file" <<SCHEME
 (use-modules (auga config))
 (auga!
@@ -184,7 +195,7 @@ write_settings() { # FILE INPUT_DEVICES [ACCENT] [KEY_HUD]
  #:picker-zoom 12
  #:picker-grid? #t
  #:picker-format 'hex
- #:copy-command "$work/copy.sh"
+ #:copy-command "$work/copy.sh"$extra
  #:input-devices "$devices")
 SCHEME
 }
@@ -359,6 +370,26 @@ ok "the lens readout chip is drawn"
 
 close_with "$lens_pid" "the lens closes on Escape" -k Escape
 
+# A capture and the overlay it feeds share one monitor: a named connector that
+# is connected is captured by name, and a name nothing answers to falls back to
+# the display's first monitor with a line saying so.
+write_settings "$work/lens-output.scm" "$work/keys.events" "#ff00ff" "#f" "HEADLESS-1"
+"$binary" --config "$work/lens-output.scm" --lens >"$work/lens-output.out" 2>"$work/lens-output.err" &
+lens_pid=$!
+
+wait_pixel "$work/lens-output.png" 600 360 FFD166 "the lens captures the output #:output names"
+close_with "$lens_pid" "the named-output lens closes on Escape" -k Escape
+
+write_settings "$work/lens-missing.scm" "$work/keys.events" "#ff00ff" "#f" "NO-SUCH-OUTPUT"
+"$binary" --config "$work/lens-missing.scm" --lens >"$work/lens-missing.out" 2>"$work/lens-missing.err" &
+lens_pid=$!
+
+wait_pixel "$work/lens-missing.png" 600 360 FFD166 "a missing #:output falls back to the first monitor"
+grep -q "output 'NO-SUCH-OUTPUT' is not connected" "$work/lens-missing.err" ||
+  fail "the fallback from a missing #:output was not reported"
+ok "a missing #:output says which connector it fell back to"
+close_with "$lens_pid" "the fallback lens closes on Escape" -k Escape
+
 # ---- The full-screen zoom ---------------------------------------------------
 
 "$binary" --config "$settings" --zoom 3 >"$work/zoom.out" 2>"$work/zoom.err" &
@@ -519,6 +550,84 @@ ok "--reload succeeds once the settings are valid again"
 # And --quit stops the daemon.
 "$binary" --quit >/dev/null 2>&1 || fail "--quit exited non-zero"
 wait_gone "$daemon_pid" "the daemon stops on --quit" 40
+daemon_pid=
+
+# ---- Smart settings: a stylesheet that appears, and a save of it ------------
+
+# A stylesheet named by the settings is watched even before it exists, and
+# saving it re-themes the daemon while not one setting changes.
+write_settings "$work/style-settings.scm" "$work/keys.events" "#ff00ff" "#f" "" "$work/style.css"
+"$binary" --config "$work/style-settings.scm" >"$work/style.out" 2>"$work/style.err" &
+daemon_pid=$!
+sleep 0.6
+kill -0 "$daemon_pid" 2>/dev/null || fail "the daemon did not start with a stylesheet that is not there yet"
+
+"$binary" --osd volume 30 >/dev/null 2>&1 || fail "the first card could not be asked for"
+wait_colour "$work/style-before.png" 123456 20000 "the card starts in the settings card colour"
+
+printf '.auga-card { background-color: #abcdef; }\n' >"$work/style.css"
+sleep 0.6
+"$binary" --osd volume 30 >/dev/null 2>&1 || fail "the second card could not be asked for"
+wait_colour "$work/style-after.png" ABCDEF 20000 "a stylesheet created later re-themes the card"
+
+printf '.auga-card { background-color: #fedcba; }\n' >"$work/style.css"
+sleep 0.6
+"$binary" --osd volume 30 >/dev/null 2>&1 || fail "the third card could not be asked for"
+wait_colour "$work/style-again.png" FEDCBA 20000 "saving the stylesheet re-themes the card again"
+
+"$binary" --quit >/dev/null 2>&1 || fail "--quit exited non-zero"
+wait_gone "$daemon_pid" "the stylesheet daemon stops on --quit" 40
+daemon_pid=
+
+# ---- Smart settings: a file that appears, and the reader that follows -------
+
+# A daemon started on a settings file that is not there yet runs on the
+# defaults and watches the path: creating the file is a save like any other.
+mkdir -p "$work/future"
+future=$work/future/settings.scm
+
+"$binary" --config "$future" >"$work/future.out" 2>"$work/future.err" &
+daemon_pid=$!
+sleep 0.7
+kill -0 "$daemon_pid" 2>/dev/null || fail "the daemon did not start on a settings file that is not there yet"
+grep -q "auga: settings from" "$work/future.err" ||
+  fail "the daemon did not report the defaults it started on"
+
+write_settings "$future" "$work/keys.events" "#ff00ff" "#f"
+for i in $(seq 1 25); do
+  [[ "$(grep -c "auga: settings from" "$work/future.err")" -ge 2 ]] && break
+  sleep 0.2
+done
+[[ "$(grep -c "auga: settings from" "$work/future.err")" -ge 2 ]] ||
+  fail "a settings file created after the daemon started was not picked up"
+ok "a settings file created after the daemon started is picked up"
+
+"$binary" --osd brightness 40 >/dev/null 2>&1 || fail "a card could not be asked for on the new file"
+wait_colour "$work/future-card.png" 123456 20000 "the created settings file is in force"
+
+# The settings start with the key HUD off: no reader is running yet.  A save
+# that turns it on starts one, which reads the recorded device.
+grep -q "key HUD listening to 1 input device" "$work/future.err" &&
+  fail "the key reader started while the key HUD was off"
+
+sed 's/#:key-hud? #f/#:key-hud? #t/' "$future" >"$work/settings.tmp"
+cat "$work/settings.tmp" >"$future"
+wait_colour "$work/future-hud.png" 123456 1000 "a save that turns the key HUD on shows the recorded keys"
+grep -q "key HUD listening to 1 input device" "$work/future.err" ||
+  fail "the key reader did not start when the key HUD was turned on"
+ok "turning the key HUD on starts the key reader"
+
+# Turning it off again hides the HUD and retires the reader.
+sed 's/#:key-hud? #t/#:key-hud? #f/' "$future" >"$work/settings.tmp"
+cat "$work/settings.tmp" >"$future"
+sleep 0.6
+grim "$work/future-after.png" 2>/dev/null || true
+[[ "$(colour_count "$work/future-after.png" 123456)" -eq 0 ]] ||
+  fail "the key HUD stayed up after a save turned it off"
+ok "turning the key HUD off hides it again"
+
+"$binary" --quit >/dev/null 2>&1 || fail "--quit exited non-zero"
+wait_gone "$daemon_pid" "the future-settings daemon stops on --quit" 40
 daemon_pid=
 
 printf 'headless-check: ok\n'
