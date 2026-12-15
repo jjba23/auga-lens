@@ -1,15 +1,15 @@
-# auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+# auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 #
 # SPDX-License-Identifier: MIT
 # Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
 # Maintainer: Josep Bigorra <jjbigorra@gmail.com>
-pkgname=auga
+pkgname=auga-lens
 pkgver=0.1.2
 pkgrel=1
 pkgdesc="Magnifier, colour picker, key HUD and OSD in Rust, GTK4 and GNU Guile Scheme"
 arch=('x86_64' 'aarch64')
-url="https://github.com/jjba23/auga"
+url="https://github.com/jjba23/auga-lens"
 license=('MIT')
 
 depends=(
@@ -28,7 +28,7 @@ makedepends=(
 )
 
 # The lens, the zoom and the picker take one capture with grim, and the volume
-# card asks pactl (or wpctl) where the sink is.  auga runs without them and
+# card asks pactl (or wpctl) where the sink is.  AugaLens runs without them and
 # says what is missing.
 optdepends=(
   'grim: screen capture for the lens, the zoom and the colour picker'
@@ -48,7 +48,7 @@ build() {
   # `cargo build' fetches crates.io.  A hermetic build vendors the registry
   # first (cargo vendor, plus a .cargo/config.toml source replacement) and adds
   # --offline here.
-  cargo build --locked --release --bin auga
+  cargo build --locked --release --bin auga-lens
 }
 
 check() {
@@ -63,7 +63,7 @@ package() {
   cd "$srcdir/$pkgname-$pkgver"
 
   # One installer for every recipe: scripts/install.sh stages the binary, the
-  # (auga config) settings language, the README, the NEWS, the logo and the
+  # (auga-lens config) settings language, the README, the NEWS, the logo and the
   # licence.
   scripts/install.sh --prefix /usr --destdir "$pkgdir" --no-build
 }

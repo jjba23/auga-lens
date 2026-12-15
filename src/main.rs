@@ -1,11 +1,11 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
-//! auga's command line and GTK application.
+//! AugaLens's command line and GTK application.
 //!
-//! The process is a single-instance GApplication.  A bare `auga` is the
+//! The process is a single-instance GApplication.  A bare `auga-lens` is the
 //! resident daemon: it listens to the keyboard for the key HUD, watches the
 //! backlight and the default sink for the volume and brightness OSD, and stays
 //! out of the way otherwise.  Every other verb — `--lens`, `--zoom`, `--pick`,
@@ -13,7 +13,7 @@
 //! starts a one-shot process that exits when its surface is gone.
 //!
 //! The program configures itself: libguile evaluates
-//! `$XDG_CONFIG_HOME/auga/settings.scm` (or `--config PATH`), a save is picked
+//! `$XDG_CONFIG_HOME/auga-lens/settings.scm` (or `--config PATH`), a save is picked
 //! up by a watch while the daemon keeps running, and `--print-config` prints
 //! what the program resolved without needing a display.
 
@@ -26,19 +26,19 @@ use gtk::glib::prelude::*;
 use gtk::prelude::*;
 use gtk4 as gtk;
 
-use auga::control::{self, CallError};
-use auga::keyhud::{self, KeyHudSurface};
-use auga::keys;
-use auga::lens::{self, LensOverlay, Mode};
-use auga::levels;
-use auga::osd::{self, Osd, OsdSurface};
-use auga::settings::{self, Settings};
-use auga::{VERSION, stylesheet};
+use auga_lens::control::{self, CallError};
+use auga_lens::keyhud::{self, KeyHudSurface};
+use auga_lens::keys;
+use auga_lens::lens::{self, LensOverlay, Mode};
+use auga_lens::levels;
+use auga_lens::osd::{self, Osd, OsdSurface};
+use auga_lens::settings::{self, Settings};
+use auga_lens::{VERSION, stylesheet};
 
 const HELP: &str = "\
-auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 
-Usage: auga [OPTIONS]
+Usage: auga-lens [OPTIONS]
 
   --lens               Open the magnifying lens; it follows the pointer
   --zoom [FACTOR]      Open the full-screen zoom around the pointer
@@ -54,13 +54,13 @@ Usage: auga [OPTIONS]
   --quit               Stop the daemon that is already running
 
   --config PATH        Read this Scheme settings file
-                       (default: $XDG_CONFIG_HOME/auga/settings.scm)
+                       (default: $XDG_CONFIG_HOME/auga-lens/settings.scm)
   --print-config       Print the resolved settings and exit; no display needed
   --style-css FILE     Read extra stylesheet from FILE; beats the configured one
   -h, --help           Show this help
   -V, --version        Show the version
 
-A bare `auga` is the resident daemon: it draws the key HUD and the volume and
+A bare `auga-lens` is the resident daemon: it draws the key HUD and the volume and
 brightness card from the backlight and the default sink.  The interactive
 overlay takes one capture with `grim` when it opens; a session without grim
 names its own capture program with #:capture-command.
@@ -96,7 +96,7 @@ struct Options {
 
 thread_local! {
     static APPLICATION: RefCell<Option<gtk::Application>> = const { RefCell::new(None) };
-    /// Whether this process is the resident daemon: a bare `auga` or
+    /// Whether this process is the resident daemon: a bare `auga-lens` or
     /// `--key-hud`.  A one-shot invocation is not, and exits when its card or
     /// overlay is gone.
     static RESIDENT: Cell<bool> = const { Cell::new(false) };
@@ -152,7 +152,7 @@ fn main() -> ExitCode {
         .iter()
         .any(|argument| argument == "-V" || argument == "--version")
     {
-        println!("auga {VERSION}");
+        println!("auga-lens {VERSION}");
 
         return ExitCode::SUCCESS;
     }
@@ -186,7 +186,7 @@ fn main() -> ExitCode {
 
     // A surface that finishes lets a one-shot invocation exit, while the
     // resident daemon's hook does nothing.
-    auga::set_idle_hook(|| {
+    auga_lens::set_idle_hook(|| {
         let application = APPLICATION.with(|slot| slot.borrow().clone());
 
         if let Some(application) = application {
@@ -195,7 +195,7 @@ fn main() -> ExitCode {
     });
 
     let application = gtk::Application::builder()
-        .application_id("org.jointhefreeworld.auga")
+        .application_id("org.jointhefreeworld.augalens")
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
 
@@ -210,7 +210,7 @@ fn main() -> ExitCode {
         let options = match parse_options(&arguments) {
             Ok(options) => options,
             Err(message) => {
-                eprintln!("auga: {message}; try --help");
+                eprintln!("auga-lens: {message}; try --help");
 
                 return 2.into();
             }
@@ -311,11 +311,11 @@ fn parse_options(arguments: &[String]) -> Result<Options, String> {
 
 /// Read one `--osd KIND [LEVEL] [DETAIL]` request.
 ///
-/// The kind is any word auga knows (`volume`, `brightness`, `microphone`,
+/// The kind is any word AugaLens knows (`volume`, `brightness`, `microphone`,
 /// `backlight`) or any word at all, which becomes a card of its own.  The
 /// level is a percentage, `mute` or `unmute`; the detail is a free line under
 /// the name.  A token that starts with `--` is the next flag, not a value, so
-/// `auga --osd volume 40 --reload` asks for a card and a reload.
+/// `auga-lens --osd volume 40 --reload` asks for a card and a reload.
 fn parse_osd<'a, I>(args: &mut std::iter::Peekable<I>) -> Result<Osd, String>
 where
     I: Iterator<Item = &'a String>,
@@ -378,7 +378,7 @@ where
 // Control
 // ---------------------------------------------------------------------------
 
-/// `auga --osd`: ask the daemon to draw the card, or answer `None` when no
+/// `auga-lens --osd`: ask the daemon to draw the card, or answer `None` when no
 /// daemon is running so the one-shot application below draws its own.
 fn osd_command(osd: &Osd) -> Option<ExitCode> {
     let parameters = (
@@ -392,20 +392,20 @@ fn osd_command(osd: &Osd) -> Option<ExitCode> {
     match control::call("ShowOsd", Some(&parameters)) {
         Ok(value) if control::one::<bool>(&value).unwrap_or(false) => Some(ExitCode::SUCCESS),
         Ok(_) => {
-            eprintln!("auga: the OSD is off in this session (#:osd? #f)");
+            eprintln!("auga-lens: the OSD is off in this session (#:osd? #f)");
 
             Some(ExitCode::from(1))
         }
         Err(CallError::NotRunning) => None,
         Err(CallError::Other(message)) => {
-            eprintln!("auga: {message}");
+            eprintln!("auga-lens: {message}");
 
             Some(ExitCode::from(1))
         }
     }
 }
 
-/// `auga --reload`: ask the daemon to re-read its settings file and exit with
+/// `auga-lens --reload`: ask the daemon to re-read its settings file and exit with
 /// the answer.  With no daemon running the named file is read here instead, so
 /// a keybinding or a script gets the same answer either way.
 fn reload_command(options: &Options) -> ExitCode {
@@ -423,34 +423,34 @@ fn reload_command(options: &Options) -> ExitCode {
             match settings::load(&config) {
                 Ok(_) => {
                     eprintln!(
-                        "auga: settings from {} (no daemon is running)",
+                        "auga-lens: settings from {} (no daemon is running)",
                         config.display()
                     );
 
                     ExitCode::SUCCESS
                 }
                 Err(message) => {
-                    eprintln!("auga: {message}");
+                    eprintln!("auga-lens: {message}");
 
                     ExitCode::from(1)
                 }
             }
         }
         Err(CallError::Other(message)) => {
-            eprintln!("auga: {message}");
+            eprintln!("auga-lens: {message}");
 
             ExitCode::from(1)
         }
     }
 }
 
-/// `auga --quit`: stop the daemon that is running.  Nothing to stop is not an
+/// `auga-lens --quit`: stop the daemon that is running.  Nothing to stop is not an
 /// error: a script that stops a daemon it may already have stopped exits 0.
 fn quit_command() -> ExitCode {
     match control::call("Quit", None) {
         Ok(_) | Err(CallError::NotRunning) => ExitCode::SUCCESS,
         Err(CallError::Other(message)) => {
-            eprintln!("auga: {message}");
+            eprintln!("auga-lens: {message}");
 
             ExitCode::from(1)
         }
@@ -518,7 +518,7 @@ fn reload_settings() -> bool {
             LAST_ERROR.with(|last| *last.borrow_mut() = None);
 
             if apply_settings(settings) {
-                eprintln!("auga: settings from {}", path.display());
+                eprintln!("auga-lens: settings from {}", path.display());
                 // The stylesheet the settings name may be a different file
                 // than the one being watched, so the watches follow it.
                 watch_config();
@@ -575,7 +575,7 @@ fn apply_settings(mut settings: Settings) -> bool {
     }
 
     for warning in warnings {
-        eprintln!("auga: {warning}");
+        eprintln!("auga-lens: {warning}");
     }
 
     if let Some(surface) = OsdSurface::current() {
@@ -612,7 +612,7 @@ fn report_once(message: &str) {
     });
 
     if !repeated {
-        eprintln!("auga: {message}");
+        eprintln!("auga-lens: {message}");
     }
 }
 
@@ -649,7 +649,7 @@ fn watch_config() {
                 Ok(monitor) => monitor,
                 Err(error) => {
                     eprintln!(
-                        "auga: cannot watch {}: {error}; a save needs a restart",
+                        "auga-lens: cannot watch {}: {error}; a save needs a restart",
                         path.display()
                     );
 
@@ -676,7 +676,7 @@ fn print_config(options: &Options) -> ExitCode {
     let mut settings = match settings::load(&config) {
         Ok(settings) => settings,
         Err(message) => {
-            eprintln!("auga: {message}");
+            eprintln!("auga-lens: {message}");
 
             return ExitCode::from(2);
         }
@@ -687,7 +687,7 @@ fn print_config(options: &Options) -> ExitCode {
     }
 
     for warning in &settings.warnings {
-        eprintln!("auga: {warning}");
+        eprintln!("auga-lens: {warning}");
     }
 
     print!("{}", settings.render(&config));
@@ -707,7 +707,7 @@ fn activate(application: &gtk::Application) {
     // cards again when the display's monitors change.  (The interactive
     // overlay asks for a fresh capture on its own.)
     if !MONITORS_WATCHED.replace(true) {
-        auga::on_monitors_changed(|| {
+        auga_lens::on_monitors_changed(|| {
             if let Some(surface) = OsdSurface::current() {
                 surface.reposition();
             }
@@ -722,7 +722,7 @@ fn activate(application: &gtk::Application) {
     let settings = current_settings();
 
     match command {
-        // A bare `auga` is the resident daemon.
+        // A bare `auga-lens` is the resident daemon.
         None | Some(Command::KeyHud) => {
             RESIDENT.set(true);
             ensure_daemon(application, &settings);
@@ -738,7 +738,7 @@ fn activate(application: &gtk::Application) {
             ensure_osd(application, &settings);
 
             if !osd::show(osd) {
-                eprintln!("auga: the OSD is off in this session (#:osd? #f)");
+                eprintln!("auga-lens: the OSD is off in this session (#:osd? #f)");
                 EXIT.with(|code| code.set(1));
             }
         }
@@ -800,7 +800,7 @@ fn ensure_daemon(application: &gtk::Application, settings: &Settings) {
     });
 }
 
-/// The OSD card alone, for a one-shot `auga --osd`: the key HUD, the keyboard
+/// The OSD card alone, for a one-shot `auga-lens --osd`: the key HUD, the keyboard
 /// reader and the watchers are the resident daemon's, and a card a keybinding
 /// asked for needs none of them.
 fn ensure_osd(application: &gtk::Application, settings: &Settings) {
@@ -817,7 +817,7 @@ fn open_lens(application: &gtk::Application, settings: &Settings, mode: Mode, fa
     }
 
     if let Err(message) = LensOverlay::open(application, settings, mode, factor) {
-        eprintln!("auga: {message}");
+        eprintln!("auga-lens: {message}");
         EXIT.with(|code| code.set(1));
     }
 }
@@ -874,7 +874,7 @@ fn start_key_listener(settings: &Settings) {
 
     match keys::listen(
         move |event| {
-            auga::on_main_thread(move || {
+            auga_lens::on_main_thread(move || {
                 if INPUT_GENERATION.get() == generation {
                     keyhud::handle(event);
                 }
@@ -882,10 +882,10 @@ fn start_key_listener(settings: &Settings) {
         },
         &devices,
     ) {
-        Ok(count) => eprintln!("auga: key HUD listening to {count} input device(s)"),
+        Ok(count) => eprintln!("auga-lens: key HUD listening to {count} input device(s)"),
         Err(message) => {
             KEY_LISTENER.set(false);
-            eprintln!("auga: {message}");
+            eprintln!("auga-lens: {message}");
             // Let the next activation, or a later save, try again: devices
             // that could not be read are not "already listening".
             INPUT_DEVICES.with(|current| *current.borrow_mut() = None);
@@ -927,7 +927,7 @@ fn update_watchers(settings: &Settings) {
 }
 
 fn usage_error(message: &str) -> ExitCode {
-    eprintln!("auga: {message}; try --help");
+    eprintln!("auga-lens: {message}; try --help");
 
     ExitCode::from(2)
 }
@@ -935,7 +935,7 @@ fn usage_error(message: &str) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::{Command, Options, parse_options};
-    use auga::osd::{Osd, OsdKind};
+    use auga_lens::osd::{Osd, OsdKind};
 
     fn arguments(tokens: &[&str]) -> Vec<String> {
         tokens.iter().map(|token| (*token).to_owned()).collect()
@@ -1043,12 +1043,12 @@ mod tests {
     #[test]
     fn the_configuration_flags_parse_and_an_unknown_one_does_not() {
         let options: Options =
-            parse_options(&arguments(&["--config", "/tmp/auga.scm", "--print-config"]))
+            parse_options(&arguments(&["--config", "/tmp/auga-lens.scm", "--print-config"]))
                 .expect("parse");
 
         assert_eq!(
             options.config.as_deref(),
-            Some(std::path::Path::new("/tmp/auga.scm"))
+            Some(std::path::Path::new("/tmp/auga-lens.scm"))
         );
         assert!(options.print_config);
         assert_eq!(options.command, None);

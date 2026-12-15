@@ -1,4 +1,4 @@
-# auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+# auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 #
 # SPDX-License-Identifier: MIT
 # Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -14,7 +14,7 @@
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
-  pname = "auga";
+  pname = "auga-lens";
   version = "0.1.2";
 
   src = lib.cleanSourceWith {
@@ -32,7 +32,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   cargoLock.lockFile = ./Cargo.lock;
 
   nativeBuildInputs = [ pkg-config ];
-  # Guile is linked in: auga evaluates its own Scheme settings.
+  # Guile is linked in: AugaLens evaluates its own Scheme settings.
   buildInputs = [
     gtk4
     gtk4-layer-shell
@@ -56,25 +56,25 @@ rustPlatform.buildRustPackage (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    install -Dm755 target/release/auga $out/bin/auga
+    install -Dm755 target/release/auga-lens $out/bin/auga-lens
 
     # The settings language, installed where `scheme_paths` looks for it.
     install -d $out/share/guile/site/3.0
-    cp -R scheme/auga $out/share/guile/site/3.0/auga
+    cp -R scheme/auga-lens $out/share/guile/site/3.0/auga-lens
 
-    install -Dm644 README.org $out/share/doc/auga/README.org
-    install -Dm644 NEWS.org $out/share/doc/auga/NEWS.org
-    install -Dm644 assets/auga.svg $out/share/doc/auga/assets/auga.svg
-    install -Dm644 LICENSE $out/share/licenses/auga/LICENSE
+    install -Dm644 README.org $out/share/doc/auga-lens/README.org
+    install -Dm644 NEWS.org $out/share/doc/auga-lens/NEWS.org
+    install -Dm644 assets/auga-lens.svg $out/share/doc/auga-lens/assets/auga-lens.svg
+    install -Dm644 LICENSE $out/share/licenses/auga-lens/LICENSE
 
     runHook postInstall
   '';
 
   meta = with lib; {
     description = "A magnifying lens, colour picker, key HUD and volume/brightness OSD for GTK4 Wayland desktops";
-    homepage = "https://github.com/jjba23/auga";
+    homepage = "https://github.com/jjba23/auga-lens";
     license = licenses.mit;
-    mainProgram = "auga";
+    mainProgram = "auga-lens";
     platforms = platforms.linux;
   };
 })

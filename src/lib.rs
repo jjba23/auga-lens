@@ -1,11 +1,11 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
 //! The overlays a desktop reaches for while presenting.
 //!
-//! auga is one program with four faces: a magnifying lens that follows the
+//! AugaLens is one program with four faces: a magnifying lens that follows the
 //! pointer, a full-screen zoom, a colour picker with a magnified pixel grid,
 //! and the two cards the session draws on its own — a HUD for the keys being
 //! pressed and the volume and brightness OSD.  It reads its own
@@ -222,9 +222,9 @@ impl SurfaceLayer {
 }
 
 /// The widget name a generated stylesheet and a compositor's layer rules both
-/// key off (`auga-osd`, `auga-keyhud`, `auga-lens`, ...).
+/// key off (`auga-lens-osd`, `auga-lens-keyhud`, `auga-lens-magnifier`, ...).
 pub fn widget_id(name: &str) -> String {
-    format!("auga-{name}")
+    format!("auga-lens-{name}")
 }
 
 /// Whether this display can carry a layer-shell surface.  A build without the
@@ -251,8 +251,8 @@ pub(crate) fn remove_source(source: gtk::glib::SourceId) {
 
 thread_local! {
     /// What a surface calls once it has nothing left on screen.  The program
-    /// installs it so a one-shot invocation (`auga --osd volume 40`,
-    /// `auga --pick`) exits when its card is gone, while the resident daemon
+    /// installs it so a one-shot invocation (`auga-lens --osd volume 40`,
+    /// `auga-lens --pick`) exits when its card is gone, while the resident daemon
     /// keeps running.
     static IDLE_HOOK: RefCell<Option<Rc<dyn Fn()>>> = const { RefCell::new(None) };
 }

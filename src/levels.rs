@@ -1,4 +1,4 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -7,7 +7,7 @@
 //!
 //! A desktop draws a card when the brightness or the volume moves, whoever moved
 //! it: the key, a slider, a script.  There is no single place where a Linux
-//! session announces both, so auga reads each where its session keeps it:
+//! session announces both, so AugaLens reads each where its session keeps it:
 //!
 //! - *Brightness* is an attribute file — `/sys/class/backlight/*/brightness` —
 //!   and reading one small file four times a second costs nothing.
@@ -230,7 +230,7 @@ pub fn watch(
     let report = Arc::clone(&on_change);
 
     let _ = std::thread::Builder::new()
-        .name("auga-volume".to_owned())
+        .name("auga-lens-volume".to_owned())
         .spawn(move || {
             let mut last: Option<Level> = None;
             let check = |last: &mut Option<Level>| {

@@ -1,10 +1,10 @@
-#+title: Auga
+#+title: AugaLens
 #+subtitle: A lens, a zoom, a colour picker, a key HUD and the volume card — in one program
 #+options: toc:2 num:nil
 
-[[file:assets/auga.svg]]
+[[file:assets/auga-lens.svg]]
 
-*One program with the overlays a desktop reaches for while presenting.*  Auga
+*One program with the overlays a desktop reaches for while presenting.*  AugaLens
 draws a magnifying lens that follows the pointer, a full-screen zoom, a colour
 picker with a magnified pixel grid, a HUD that shows the keys being pressed and
 the card a volume or brightness change asks for — all on GTK4
@@ -14,7 +14,7 @@ evaluates inside its own process.
 [[./badges/license-mit.svg]] [[./badges/version-0.1.2.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18.svg]] [[./badges/guile-3.0.svg]]
 [[./badges/platform-linux-wayland.svg]]
 
-[[file:assets/auga-demo.gif]]
+[[file:assets/auga-lens-demo.gif]]
 
 /Every frame of that GIF is recorded from the program itself by
 =scripts/record-demo.scm= on a live Wayland session: the lens, the zoom, the
@@ -23,38 +23,39 @@ bottom right./
 
 #+begin_quote
 You are about to show a screen full of small text.  You press a key:
-=auga --lens= puts a magnifying glass on the pointer, =auga --zoom 3= zooms the
-whole output around it, =auga --pick= copies the colour under the cursor as
+=auga-lens --lens= puts a magnifying glass on the pointer, =auga-lens --zoom 3= zooms the
+whole output around it, =auga-lens --pick= copies the colour under the cursor as
 =#ffd166=, and while you talk, the keys you press appear as pills at the bottom
 of the screen — =Ctrl Shift Q= — for the audience in the back row.  Then the
 volume moves, and a card says so in the corner.  That is the whole program in
 five seconds.
 #+end_quote
 
-Named for *auga*, the Old Norse and Icelandic word for an eye — the same word
-as the German *Auge*.  A program that looks closely at a screen, picks the
-colours out of it, and shows you what your own hands are doing has exactly one
-job: it is the eye you look through.
+Named *AugaLens*: *auga* is the Old Norse and Icelandic word for an eye — the
+same word as the German *Auge* — and the lens is what the program puts on your
+screen.  A program that looks closely at a screen, picks the colours out of it,
+and shows you what your own hands are doing has exactly one job: it is the eye
+you look through.
 
-* What is auga, in five seconds?
+* What is AugaLens, in five seconds?
 
-Auga is a *standalone set of presentation overlays for Linux desktops*, written
+AugaLens is a *standalone set of presentation overlays for Linux desktops*, written
 in Rust with GTK 4.  It is one program that draws its own windows on Wayland
 layer surfaces and answers the questions a presenter or a tinkerer asks: /what
 does this say up close?/, /what colour is that?/, /what did I just press?/,
 /where is the volume?/
 
-If any of these is you, auga is built for you:
+If any of these is you, AugaLens is built for you:
 
 - *You present, record or stream.*  A magnifier, a zoom, a clean colour picker
   and a key HUD are the four things every presenter's toolkit asks for, and
   they are usually four programs with four configuration files.
 - *You run a compositor, not a desktop environment.*  Sway, Hyprland, niri,
-  river, Wayfire, labwc.  A wlr-layer-shell compositor gives auga its layer
-  surfaces, keyboard and pointer; without layer shell auga falls back to plain
+  river, Wayfire, labwc.  A wlr-layer-shell compositor gives AugaLens its layer
+  surfaces, keyboard and pointer; without layer shell AugaLens falls back to plain
   windows.
 - *You like configuring a program in a real language.*  One Scheme file, read
-  by libguile *inside auga*, applied while the program runs.  No ini dialect,
+  by libguile *inside AugaLens*, applied while the program runs.  No ini dialect,
   no external interpreter, no restart.
 - *You want a program that stays small.*  Rust, GTK 4, Guile.  That is the
   whole dependency list, and two Cargo features let you build without either of
@@ -67,7 +68,7 @@ which compositor you use.  It needs a display and nothing else.
 
 ** The lens
 
-- *A magnifying glass that follows the pointer.*  =auga --lens= opens one: a
+- *A magnifying glass that follows the pointer.*  =auga-lens --lens= opens one: a
   circle (or a square, =#:lens-shape=) around the pointer magnifies what is
   under it, drawn from one capture of the output taken when the lens opens.
   The pointer drags it; the wheel changes how much it magnifies.
@@ -79,12 +80,12 @@ which compositor you use.  It needs a display and nothing else.
 - *A colour chip under the lens* shows the colour under the pointer — hex, rgb
   or hsl, whichever =#:picker-format= names — with a swatch beside it.  =c= or
   a click copies it.
-- *=Escape= or =q= closes it*, and a one-shot =auga --lens= exits when the
+- *=Escape= or =q= closes it*, and a one-shot =auga-lens --lens= exits when the
   overlay is gone.
 
 ** The full-screen zoom
 
-- *The whole output magnified around the pointer.*  =auga --zoom [FACTOR]=
+- *The whole output magnified around the pointer.*  =auga-lens --zoom [FACTOR]=
   opens it: the pointer pans, the wheel zooms, =+= and =-= step.  =FACTOR= on
   the command line is 1 to 32; without one the settings decide
   (=#:zoom-factor=, =#:zoom-min=, =#:zoom-max=).
@@ -96,7 +97,7 @@ which compositor you use.  It needs a display and nothing else.
 
 - *The lens again, at the picker's own zoom* (=#:picker-zoom=, 12× by default),
   with the captured pixels drawn as a grid (=#:picker-grid?=, =g= toggles it)
-  and the pixel being read boxed in the accent colour.  =auga --pick= opens it.
+  and the pixel being read boxed in the accent colour.  =auga-lens --pick= opens it.
 - *A click, Enter or =c= copies the colour* in =#:picker-format= (='hex=,
   ='rgb= or ='hsl=) — to the GDK clipboard, or to the stdin of the program
   =#:copy-command= names — and prints it on stdout, so a keybinding is one
@@ -108,14 +109,14 @@ which compositor you use.  It needs a display and nothing else.
 ** The key HUD
 
 - *The keys you press, as pills where the audience can read them.*  A bare
-  =auga= daemon (or =auga --key-hud=) shows them: the held modifiers once each,
+  =auga-lens= daemon (or =auga-lens --key-hud=) shows them: the held modifiers once each,
   in the order a person reads them (Ctrl, Alt, Shift, Super), then every other
   held key in the order it went down: =Ctrl Shift Q=.
 - *A tap lingers* for =#:key-hud-timeout= after the last release, so a key
   struck between two frames is still seen.
 - *It reads =/dev/input/event*= directly*, because Wayland gives an ordinary
   client no way to see a key that was not typed into its own window.  No device
-  readable is not a crash: the rest of auga runs, and a line on stderr says why
+  readable is not a crash: the rest of AugaLens runs, and a line on stderr says why
   the key HUD is off.
 - *The reader runs only while the HUD is on*: =#:key-hud? #f= opens no input
   device at all, and a save that turns the HUD on starts reading (one that
@@ -143,11 +144,11 @@ which compositor you use.  It needs a display and nothing else.
 - *Or asked for directly*, by a keybinding that changed the level itself:
 
   #+begin_src sh
-  auga --osd volume 40
-  auga --osd brightness 70
-  auga --osd microphone mute
-  auga --osd volume 70 AirPods     # a line under the name
-  auga --osd recording 0           # any word at all: a card with a monogram
+  auga-lens --osd volume 40
+  auga-lens --osd brightness 70
+  auga-lens --osd microphone mute
+  auga-lens --osd volume 70 AirPods     # a line under the name
+  auga-lens --osd recording 0           # any word at all: a card with a monogram
   #+end_src
 
 - *=#:osd?= turns the whole thing off*, and =#:watch-brightness?= and
@@ -170,8 +171,8 @@ which compositor you use.  It needs a display and nothing else.
 
 ** The configuration
 
-- *Scheme, evaluated in-process.*  =(use-modules (auga config))= and one
-  =(auga! ...)= call describe the palette, the placement, the lens, the zoom,
+- *Scheme, evaluated in-process.*  =(use-modules (auga-lens config))= and one
+  =(auga-lens! ...)= call describe the palette, the placement, the lens, the zoom,
   the picker, the key HUD and the OSD.
 - *Live reload.*  The settings file *and* the stylesheet it names are watched,
   even before they exist: creating either one is a save like any other.  Saving
@@ -179,30 +180,30 @@ which compositor you use.  It needs a display and nothing else.
   save is reported and the previous settings stay in force.
 - *A stylesheet of your own* (=#:style-css=), appended to the generated one,
   with a documented set of CSS classes to hook into.
-- *A headless check.*  =auga --print-config= needs no display and no
+- *A headless check.*  =auga-lens --print-config= needs no display and no
   compositor, so a script or a bug report can show exactly what the program
   resolved.
 
 ** The plumbing
 
-- *Single instance.*  The process is a =GApplication=: a later =auga --pick= is
+- *Single instance.*  The process is a =GApplication=: a later =auga-lens --pick= is
   forwarded to the running daemon, so there is one key HUD, one OSD and one
   owner of the keyboard reader.  The three verbs with an answer — =--reload=,
   =--osd= and =--quit= — ask over the control interface instead, so a script
   gets a real exit code.
-- *One-shot verbs exit when their surface is gone.*  =auga --osd volume 40=
-  and =auga --pick= draw their card or overlay and leave; a bare =auga= is the
+- *One-shot verbs exit when their surface is gone.*  =auga-lens --osd volume 40=
+  and =auga-lens --pick= draw their card or overlay and leave; a bare =auga-lens= is the
   resident daemon that stays out of the way.
-- *No shell, no bar, no session manager.*  Nothing about auga assumes a
+- *No shell, no bar, no session manager.*  Nothing about AugaLens assumes a
   particular compositor, panel or desktop environment.
 
-* How auga compares to the tools it replaces
+* How AugaLens compares to the tools it replaces
 
-Every face of auga has a program that does that one thing, several of them
-excellent.  auga's answer is one program, one settings file and one process —
+Every face of AugaLens has a program that does that one thing, several of them
+excellent.  AugaLens's answer is one program, one settings file and one process —
 and the honest table of what that trades away:
 
-| Capability                 | auga                                             | hyprpicker        | wshowkeys / showmethekey    | gromit-mpx      |
+| Capability                 | AugaLens                                         | hyprpicker        | wshowkeys / showmethekey    | gromit-mpx      |
 |----------------------------+--------------------------------------------------+-------------------+-----------------------------+-----------------|
 | Compositor                 | wlr-layer-shell (Sway, Hyprland, niri, river, …) | Hyprland only     | wlroots layer shell         | Wayland and X11 |
 | Magnifying lens            | yes, circle or square, adjustable                | no                | no                          | no              |
@@ -215,19 +216,19 @@ and the honest table of what that trades away:
 | Extra dependency to manage | none (grim for the capture)                      | none (in-process) | none                        | none            |
 | Annotate the screen        | no                                               | no                | no                          | yes             |
 
-What auga deliberately does differently:
+What AugaLens deliberately does differently:
 
 - *The capture is a program the session already has.*  =wlr-screencopy= is a
   Wayland protocol; the program a wlroots session already runs for it is
-  =grim=.  auga runs it once per overlay instead of carrying a Wayland client
+  =grim=.  AugaLens runs it once per overlay instead of carrying a Wayland client
   stack of its own, and =#:capture-command= is there for a session that uses
   something else.
-- *The volume is the sound server's program too.*  auga carries no audio or
+- *The volume is the sound server's program too.*  AugaLens carries no audio or
   PipeWire library: =pactl= answers when PulseAudio or PipeWire-pulse is there,
   =wpctl= answers on a WirePlumber session, and a machine with neither gets a
   silent OSD and no crash.
 - *The key HUD reads the kernel's own events.*  There is one way an ordinary
-  Wayland client sees every key, and it is =/dev/input/event*=; auga reads it
+  Wayland client sees every key, and it is =/dev/input/event*=; AugaLens reads it
   and says so on stderr when it may not.
 - *One palette, one settings language.*  A colour named once reaches the OSD
   card, the key pills, the lens rim and the picker chip.
@@ -237,15 +238,15 @@ What auga deliberately does differently:
 | Requirement            | Why                                             | Notes                                                                           |
 |------------------------+-------------------------------------------------+---------------------------------------------------------------------------------|
 | Linux                  | GTK 4, layer shell and evdev                    | Wayland or X11; layer shell needs Wayland                                       |
-| Rust 1.92 or newer     | auga is Rust (edition 2024)                     | =rustup= or your distribution's rustc                                           |
-| GTK 4.18 or newer      | Every surface auga draws                        | Development headers, found by pkg-config                                        |
+| Rust 1.92 or newer     | AugaLens is Rust (edition 2024)                 | =rustup= or your distribution's rustc                                           |
+| GTK 4.18 or newer      | Every surface AugaLens draws                    | Development headers, found by pkg-config                                        |
 | gtk4-layer-shell       | Anchored cards and the full-screen overlay      | =v0.8= or newer; =--no-default-features --features guile= without it            |
 | GNU Guile 3.0          | The settings language                           | =guile-3.0.pc=; =--no-default-features --features layer-shell= without it       |
 | pkg-config             | Finds GTK, layer shell and Guile                | Build time only                                                                 |
 | =grim=                 | The capture the lens, zoom and picker draw from | Or any program =#:capture-command= names; not needed for the key HUD or the OSD |
 | =pactl= or =wpctl=     | The volume the OSD follows                      | Either one; not needed for brightness                                           |
 | Readable input devices | The key HUD                                     | =/dev/input/event*=, usually the =input= group                                  |
-| =wlr-layer-shell=      | Anchors, layers and monitors                    | Without it auga falls back to plain windows                                     |
+| =wlr-layer-shell=      | Anchors, layers and monitors                    | Without it AugaLens falls back to plain windows                                 |
 
 Nothing in that table is a service manager: no systemd, no elogind, no session
 manager, no shell.  Package names differ by distribution; look for the
@@ -274,27 +275,27 @@ sudo xbps-install gtk4-devel gtk4-layer-shell-devel guile-devel wayland-devel \
 ** From source
 
 #+begin_src sh
-git clone https://github.com/jjba23/auga.git
-cd auga
+git clone https://github.com/jjba23/auga-lens.git
+cd auga-lens
 cargo build --release
 #+end_src
 
-The binary lands in =target/release/auga=.  A debug build (=cargo build=) also
+The binary lands in =target/release/auga-lens=.  A debug build (=cargo build=) also
 finds the Scheme module in the checkout's =scheme/= directory, so hacking needs
 no install step at all.
 
 To install by hand — the binary and its language module travel together:
 
 #+begin_src sh
-install -Dm755 target/release/auga ~/.local/bin/auga
+install -Dm755 target/release/auga-lens ~/.local/bin/auga-lens
 install -d ~/.local/share/guile/site/3.0
-cp -R scheme/auga ~/.local/share/guile/site/3.0/auga
+cp -R scheme/auga-lens ~/.local/share/guile/site/3.0/auga-lens
 #+end_src
 
-With the binary in =~/.local/bin=, auga finds the module at
-=~/.local/share/guile/site/3.0/auga= through its own prefix, with no
+With the binary in =~/.local/bin=, AugaLens finds the module at
+=~/.local/share/guile/site/3.0/auga-lens= through its own prefix, with no
 environment variable needed.  If you keep the two elsewhere, point
-=AUGA_SCHEME_DIR= at the directory that *contains* =auga/=.
+=AUGA_LENS_SCHEME_DIR= at the directory that *contains* =auga-lens/=.
 
 ** With the installer
 
@@ -308,12 +309,12 @@ sudo scripts/install.sh --prefix /usr/local  # system-wide
 scripts/install.sh --prefix=/usr --destdir=/tmp/stage --no-build
 #+end_src
 
-| Flag            | What it does                                            |
-|-----------------+---------------------------------------------------------|
-| =--prefix DIR=  | install under =DIR= (default: =/usr/local=)             |
-| =--destdir DIR= | stage under =DIR=, as the Debian and Void recipes do    |
-| =--binary PATH= | install this =auga= instead of building one             |
-| =--no-build=    | install the =target/release/auga= that is already built |
+| Flag            | What it does                                                 |
+|-----------------+--------------------------------------------------------------|
+| =--prefix DIR=  | install under =DIR= (default: =/usr/local=)                  |
+| =--destdir DIR= | stage under =DIR=, as the Debian and Void recipes do         |
+| =--binary PATH= | install this =auga-lens= instead of building one             |
+| =--no-build=    | install the =target/release/auga-lens= that is already built |
 
 ** Guix
 
@@ -330,9 +331,9 @@ guix time-machine --channels=channels.scm -- build -f guix.scm
 nix-build -E 'with import <nixpkgs> {}; callPackage ./default.nix {}'
 #+end_src
 
-The Nix package installs the binary to =bin/auga=, the language to
-=share/guile/site/3.0/auga=, the documents to =share/doc/auga= and the logo
-beside them.  =meta.mainProgram= is set, so the built package runs as =auga=
+The Nix package installs the binary to =bin/auga-lens=, the language to
+=share/guile/site/3.0/auga-lens=, the documents to =share/doc/auga-lens= and the logo
+beside them.  =meta.mainProgram= is set, so the built package runs as =auga-lens=
 without a wrapper.
 
 ** Debian and Ubuntu
@@ -346,10 +347,10 @@ sudo apt install build-essential cargo rustc pkg-config libgtk-4-dev \
                  libgtk4-layer-shell-dev guile-3.0-dev libwayland-dev
 
 ln -s packaging/debian debian
-dpkg-buildpackage -b -uc -us       # -> ../auga_0.1.2-1_amd64.deb
+dpkg-buildpackage -b -uc -us       # -> ../auga-lens_0.1.2-1_amd64.deb
 rm debian
 
-sudo apt install ../auga_0.1.2-1_amd64.deb
+sudo apt install ../auga-lens_0.1.2-1_amd64.deb
 #+end_src
 
 The package recommends =grim=, because a lens without a capture has nothing to
@@ -363,14 +364,14 @@ source replacement (then add =--offline= to the cargo commands in
 ** Void Linux
 
 =packaging/voidlinux/template= is the =xbps-src= recipe.  Void has no systemd,
-and auga does not want one.
+and AugaLens does not want one.
 
 #+begin_src sh
-cp packaging/voidlinux/template ~/void-packages/srcpkgs/auga/template
+cp packaging/voidlinux/template ~/void-packages/srcpkgs/auga-lens/template
 cd ~/void-packages
-xgensum -i auga             # writes the checksum of the release tarball
-./xbps-src pkg auga
-xi -f auga                  # as root
+xgensum -i auga-lens             # writes the checksum of the release tarball
+./xbps-src pkg auga-lens
+xi -f auga-lens                  # as root
 #+end_src
 
 ** Arch Linux
@@ -380,24 +381,24 @@ to a scratch directory first: =makepkg= writes =src/=, =pkg/= and the package
 beside the PKGBUILD.
 
 #+begin_src sh
-mkdir -p /tmp/auga-arch && cp packaging/arch/PKGBUILD /tmp/auga-arch/
-cd /tmp/auga-arch
+mkdir -p /tmp/auga-lens-arch && cp packaging/arch/PKGBUILD /tmp/auga-lens-arch/
+cd /tmp/auga-lens-arch
 updpkgsums          # fills the checksum of the release tarball
 makepkg -si         # build, then install with pacman
 #+end_src
 
 ** openSUSE and Fedora (an RPM)
 
-=packaging/opensuse/auga.spec= is a plain RPM spec, with the rpmlint filters and
+=packaging/opensuse/auga-lens.spec= is a plain RPM spec, with the rpmlint filters and
 the OBS =_service= beside it.  Locally, =rpmbuild= wants the archive in its own
 source directory:
 
 #+begin_src sh
 topdir=$(mktemp -d)
 mkdir -p "$topdir/SOURCES"
-git archive --format=tar.gz --prefix=auga-0.1.2/ \
-    -o "$topdir/SOURCES/auga-0.1.2.tar.gz" HEAD
-rpmbuild -bb --define "_topdir $topdir" packaging/opensuse/auga.spec
+git archive --format=tar.gz --prefix=auga-lens-0.1.2/ \
+    -o "$topdir/SOURCES/auga-lens-0.1.2.tar.gz" HEAD
+rpmbuild -bb --define "_topdir $topdir" packaging/opensuse/auga-lens.spec
 #+end_src
 
 On the [[https://build.opensuse.org][Open Build Service]] the =_service= does
@@ -422,14 +423,14 @@ scripts/distro-build.sh --distro arch --distro debian
 
 It needs =podman= or =docker= and nothing else: the toolchain, the build inputs
 and the runtime libraries are installed inside the image, and the installed
-=auga= answers its headless checks — =--version= and =--print-config= — with no
+=auga-lens= answers its headless checks — =--version= and =--print-config= — with no
 display and no compositor.
 
 ** Verify the installation
 
 #+begin_src sh
-auga --version
-auga --print-config    # the resolved defaults; no display needed
+auga-lens --version
+auga-lens --print-config    # the resolved defaults; no display needed
 #+end_src
 
 * Quick start
@@ -439,12 +440,12 @@ auga --print-config    # the resolved defaults; no display needed
 cargo build --release
 
 # 2. Start the resident daemon: the key HUD and the volume/brightness watcher.
-target/release/auga &
+target/release/auga-lens &
 
 # 3. Ask it for a lens, a zoom or a colour.
-target/release/auga --lens
-target/release/auga --zoom 3
-target/release/auga --pick
+target/release/auga-lens --lens
+target/release/auga-lens --zoom 3
+target/release/auga-lens --pick
 #+end_src
 
 Because the program is a single instance, those commands talk to the process
@@ -453,41 +454,41 @@ in your compositor.  For example:
 
 #+begin_src conf
 # Sway
-exec auga
-bindsym $mod+Shift+l exec auga --lens
-bindsym $mod+Shift+z exec auga --zoom
-bindsym $mod+Shift+p exec auga --pick
+exec auga-lens
+bindsym $mod+Shift+l exec auga-lens --lens
+bindsym $mod+Shift+z exec auga-lens --zoom
+bindsym $mod+Shift+p exec auga-lens --pick
 
 # Hyprland
-exec-once = auga
-bind = SUPER SHIFT, L, exec, auga --lens
-bind = SUPER SHIFT, Z, exec, auga --zoom
-bind = SUPER SHIFT, P, exec, auga --pick
+exec-once = auga-lens
+bind = SUPER SHIFT, L, exec, auga-lens --lens
+bind = SUPER SHIFT, Z, exec, auga-lens --zoom
+bind = SUPER SHIFT, P, exec, auga-lens --pick
 
 # niri
-spawn-at-startup "auga"
-bind Mod+Shift+L { spawn "auga" "--lens"; }
-bind Mod+Shift+Z { spawn "auga" "--zoom"; }
-bind Mod+Shift+P { spawn "auga" "--pick"; }
+spawn-at-startup "auga-lens"
+bind Mod+Shift+L { spawn "auga-lens" "--lens"; }
+bind Mod+Shift+Z { spawn "auga-lens" "--zoom"; }
+bind Mod+Shift+P { spawn "auga-lens" "--pick"; }
 #+end_src
 
 A keybinding that changes the volume itself asks for its own card, and one
 that shows a key you pressed during a meeting shows a card of its own word:
 
 #+begin_src sh
-auga --osd volume 40
-auga --osd brightness 70
-auga --osd microphone mute
+auga-lens --osd volume 40
+auga-lens --osd brightness 70
+auga-lens --osd microphone mute
 #+end_src
 
 Two things people ask about first, both a line in the settings file:
 
 #+begin_src scheme
 ;; a lens the size of a saucer, magnifying four times
-(auga! #:lens-size 320 #:lens-zoom 4)
+(auga-lens! #:lens-size 320 #:lens-zoom 4)
 
 ;; and the colour the picker copies, as rgb instead of hex
-(auga! #:picker-format 'rgb)
+(auga-lens! #:picker-format 'rgb)
 #+end_src
 
 ** While the lens, the zoom or the picker is open
@@ -504,9 +505,9 @@ Two things people ask about first, both a line in the settings file:
 * Command line
 
 #+begin_src text
-auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 
-Usage: auga [OPTIONS]
+Usage: auga-lens [OPTIONS]
 
   --lens               Open the magnifying lens; it follows the pointer
   --zoom [FACTOR]      Open the full-screen zoom around the pointer
@@ -522,7 +523,7 @@ Usage: auga [OPTIONS]
   --quit               Stop the daemon that is already running
 
   --config PATH        Read this Scheme settings file
-                       (default: $XDG_CONFIG_HOME/auga/settings.scm)
+                       (default: $XDG_CONFIG_HOME/auga-lens/settings.scm)
   --print-config       Print the resolved settings and exit; no display needed
   --style-css FILE     Read extra stylesheet from FILE; beats the configured one
   -h, --help           Show this help
@@ -536,15 +537,15 @@ Usage: auga [OPTIONS]
 | =--pick=                  | Open the colour picker                      | Copies on click or Enter, then closes                                |
 | =--key-hud=               | Start the key HUD (and the resident daemon) | Reads =/dev/input/event*=, or =#:input-devices=                      |
 | =--osd KIND=              | Show a card now                             | =volume=, =brightness=, =microphone=, =backlight= or any word        |
-| =--osd KIND LEVEL=        | The level: =0=–=100=, =mute= or =unmute=    | =auga --osd volume 40=                                               |
-| =--osd KIND LEVEL DETAIL= | The level and a line under the name         | =auga --osd volume 40 AirPods=                                       |
+| =--osd KIND LEVEL=        | The level: =0=–=100=, =mute= or =unmute=    | =auga-lens --osd volume 40=                                          |
+| =--osd KIND LEVEL DETAIL= | The level and a line under the name         | =auga-lens --osd volume 40 AirPods=                                  |
 | =--reload=                | Re-read the settings file in the daemon     | The file watch does this on a save too; exits 1 when the file raises |
 | =--quit=                  | Stop the running daemon                     | 0 when it stopped, and 0 when there was nothing to stop              |
 | =--config PATH=           | Read this settings file                     | Also switches a running daemon to it                                 |
 | =--print-config=          | Print the resolved settings and exit        | No display, no compositor, no GTK                                    |
 | =--style-css FILE=        | Append this stylesheet                      | Beats =#:style-css= in the file                                      |
 | =-h=, =--help=            | The help text above                         |                                                                      |
-| =-V=, =--version=         | =auga 0.1.2=                                |                                                                      |
+| =-V=, =--version=         | =auga-lens 0.1.2=                           |                                                                      |
 
 Exit codes: =0= on success.  =1= when a verb with an answer got a no: the OSD
 is off in this session (=#:osd? #f=), the daemon's settings file raised on
@@ -554,33 +555,33 @@ sure is running.  =2= on a usage error, and for =--print-config= when the
 settings file raises — the reason goes to stderr and nothing is printed, so a
 script can tell the two apart.
 
-The application ID is =org.jointhefreeworld.auga=, and the layer surfaces use
-the namespaces =auga-osd= (the volume and brightness card), =auga-keyhud= (the
-key HUD), =auga-lens=, =auga-zoom= and =auga-picker= — handy for compositor
+The application ID is =org.jointhefreeworld.augalens=, and the layer surfaces use
+the namespaces =auga-lens-osd= (the volume and brightness card), =auga-lens-keyhud= (the
+key HUD), =auga-lens-magnifier=, =auga-lens-zoom= and =auga-lens-picker= — handy for compositor
 window and layer rules:
 
 #+begin_src conf
 # Hyprland: blur the OSD card and the key HUD
-layerrule = blur, auga-osd
-layerrule = blur, auga-keyhud
+layerrule = blur, auga-lens-osd
+layerrule = blur, auga-lens-keyhud
 #+end_src
 
 ** The control interface
 
 The three verbs that have an answer — =--reload=, =--osd= and =--quit= — ask
 the daemon that is already running over D-Bus, at
-=org.jointhefreeworld.auga.Control= on =/org/jointhefreeworld/auga/Control=.
+=org.jointhefreeworld.augalens.Control= on =/org/jointhefreeworld/augalens/Control=.
 A script gets a real answer, and a keybinding gets a card without starting a
 second process:
 
 #+begin_src sh
-auga --reload            # 0: the daemon read its settings; 1: the file raised
-auga --osd volume 40     # 0: a card was drawn; 1: the OSD is off in this session
-auga --quit              # 0: stopped, or there was nothing to stop
+auga-lens --reload            # 0: the daemon read its settings; 1: the file raised
+auga-lens --osd volume 40     # 0: a card was drawn; 1: the OSD is off in this session
+auga-lens --quit              # 0: stopped, or there was nothing to stop
 
-gdbus call --session --dest org.jointhefreeworld.auga \
-  --object-path /org/jointhefreeworld/auga/Control \
-  --method org.jointhefreeworld.auga.Control.ShowOsd volume 40 "" false
+gdbus call --session --dest org.jointhefreeworld.augalens \
+  --object-path /org/jointhefreeworld/augalens/Control \
+  --method org.jointhefreeworld.augalens.Control.ShowOsd volume 40 "" false
 #+end_src
 
 | Method             | Answers                                                                 |
@@ -589,26 +590,26 @@ gdbus call --session --dest org.jointhefreeworld.auga \
 | =ShowOsd(s i s b)= | =b=: whether a card was drawn — kind, level (=−1=: none), detail, muted |
 | =Quit()=           | nothing; stops the daemon                                               |
 
-With no daemon running, =auga --osd= draws its own one-shot card, =auga
+With no daemon running, =auga-lens --osd= draws its own one-shot card, =auga-lens
 --reload= reads the named settings file and answers 0 or 1 from that, and
-=auga --quit= is a quiet 0.
+=auga-lens --quit= is a quiet 0.
 
 * Configuration
 
-Auga reads one Scheme file.  The default is
-=$XDG_CONFIG_HOME/auga/settings.scm= (=~/.config/auga/settings.scm= when
+AugaLens reads one Scheme file.  The default is
+=$XDG_CONFIG_HOME/auga-lens/settings.scm= (=~/.config/auga-lens/settings.scm= when
 =XDG_CONFIG_HOME= is unset), and =--config PATH= names another:
 
 #+begin_src sh
-auga --config ~/src/dots/auga/settings.scm
+auga-lens --config ~/src/dots/auga-lens/settings.scm
 #+end_src
 
 The file imports the language and says what the overlays should look like:
 
 #+begin_src scheme
-(use-modules (auga config))
+(use-modules (auga-lens config))
 
-(auga!
+(auga-lens!
  #:style-css "style.css"
  #:foreground "#ebdbb2"
  #:background "#1d2021"
@@ -740,7 +741,7 @@ parser.
 The language is forgiving on purpose:
 
 - *A key this build does not know is ignored*, so a newer configuration still
-  loads in an older auga.
+  loads in an older AugaLens.
 - *=#f= is a value like any other*: it turns a boolean off (=#:osd? #f=) and
   names no file or output (=#:output #f=, =#:style-css #f=).
 - *A name may be a symbol or a string, in any case*: ='circle= and ="Circle"=
@@ -767,23 +768,23 @@ The language is forgiving on purpose:
   a shadowed card is 28 px larger each way than an unshadowed one).
 - *The blur is the compositor's job.*  A Wayland client cannot blur what is
   behind its own surface, and =filter: blur()= in GTK blurs the widget's own
-  content rather than the screen behind it.  The layer namespaces =auga-osd=
-  and =auga-keyhud= are the hook — almost every compositor blurs translucent
+  content rather than the screen behind it.  The layer namespaces =auga-lens-osd=
+  and =auga-lens-keyhud= are the hook — almost every compositor blurs translucent
   layer surfaces the moment a rule names them.  KWin blurs them by default;
   on niri and Hyprland:
 
   #+begin_src conf
   # niri: ~/.config/niri/config.kdl
   layer-rule {
-    match namespace="^auga-(osd|keyhud)$"
+    match namespace="^auga-lens-(osd|keyhud)$"
     background-effect {
       blur true
     }
   }
 
   # Hyprland: hyprland.conf
-  layerrule = blur, auga-osd
-  layerrule = blur, auga-keyhud
+  layerrule = blur, auga-lens-osd
+  layerrule = blur, auga-lens-keyhud
   #+end_src
 
 Without such a rule the material still draws its wash, rim and highlight: a
@@ -792,7 +793,7 @@ GIF at the top uses =#:background "#141a26"= at =#:opacity 0.78= and
 =#:radius 24= — so the setting that keeps text legible over a busy desktop is
 =#:background= itself.
 
-The =auga-frame= wrapper is what gives the shadow its room and what a
+The =auga-lens-frame= wrapper is what gives the shadow its room and what a
 stylesheet of your own can reach to change it.
 
 ** Helpers and name lists
@@ -800,49 +801,49 @@ stylesheet of your own can reach to change it.
 Because a settings file is Scheme and not a format, it can call the language:
 
 #+begin_src scheme
-(use-modules (auga config))
+(use-modules (auga-lens config))
 
-(auga! #:style-css (auga-expand "~/auga/style.css")
-       #:lens-shape (car (auga-shapes)))
+(auga-lens! #:style-css (auga-lens-expand "~/auga-lens/style.css")
+       #:lens-shape (car (auga-lens-shapes)))
 #+end_src
 
-| Procedure            | Answers                                                                |
-|----------------------+------------------------------------------------------------------------|
-| =(auga-expand PATH)= | The path with a leading =~= expanded to =$HOME=                        |
-| =(auga-defaults)=    | The alist of every default this program uses, key by key               |
-| =(auga-positions)=   | =top-left top-right top-center bottom-left bottom-right bottom-center= |
-| =(auga-shapes)=      | =circle square=                                                        |
-| =(auga-formats)=     | =hex rgb hsl=                                                          |
-| =(auga-layers)=      | =background bottom top overlay=                                        |
-| =(auga-materials)=   | =plain glass=                                                          |
-| =(auga-settings)=    | What the reader asks for: the alist the file built                     |
-| =(auga-reset!)=      | Forget what the last file said; the reader calls it before a read      |
+| Procedure                 | Answers                                                                |
+|---------------------------+------------------------------------------------------------------------|
+| =(auga-lens-expand PATH)= | The path with a leading =~= expanded to =$HOME=                        |
+| =(auga-lens-defaults)=    | The alist of every default this program uses, key by key               |
+| =(auga-lens-positions)=   | =top-left top-right top-center bottom-left bottom-right bottom-center= |
+| =(auga-lens-shapes)=      | =circle square=                                                        |
+| =(auga-lens-formats)=     | =hex rgb hsl=                                                          |
+| =(auga-lens-layers)=      | =background bottom top overlay=                                        |
+| =(auga-lens-materials)=   | =plain glass=                                                          |
+| =(auga-lens-settings)=    | What the reader asks for: the alist the file built                     |
+| =(auga-lens-reset!)=      | Forget what the last file said; the reader calls it before a read      |
 
 ** A stylesheet of your own
 
 The generated stylesheet is a starting point.  These are the classes to hook
 into, and the layer namespaces to match in a compositor's window rules:
 
-| Class / namespace                       | What it is                                              |
-|-----------------------------------------+---------------------------------------------------------|
-| =auga-surface=                          | Every auga window; its own fill is transparent          |
-| =auga-frame=                            | The card's wrapper: keeps the room a shadow falls into  |
-| =auga-card=                             | The shared card material: background, border, radius    |
-| =auga-osd=                              | The volume/brightness card (=auga-osd= layer namespace) |
-| =auga-osd-icon=, =auga-osd-monogram=    | The icon, or the letter a generic card shows            |
-| =auga-osd-value=                        | The level, as =40%= or =Muted=                          |
-| =auga-osd-bar=, =auga-osd-bar-fill=     | The level bar and its filled part                       |
-| =auga-osd-label=, =auga-osd-detail=     | The name and the detail line                            |
-| =auga-keyhud=                           | The key HUD (=auga-keyhud= layer namespace)             |
-| =auga-key=                              | One key pill                                            |
-| =auga-key-mod=                          | A modifier pill (painted in the accent colour)          |
-| =auga-new=                              | The class that restarts the fade-in animation           |
-| =auga-lens=, =auga-zoom=, =auga-picker= | The interactive overlays' layer namespaces              |
+| Class / namespace                                           | What it is                                                   |
+|-------------------------------------------------------------+--------------------------------------------------------------|
+| =auga-lens-surface=                                         | Every AugaLens window; its own fill is transparent           |
+| =auga-lens-frame=                                           | The card's wrapper: keeps the room a shadow falls into       |
+| =auga-lens-card=                                            | The shared card material: background, border, radius         |
+| =auga-lens-osd=                                             | The volume/brightness card (=auga-lens-osd= layer namespace) |
+| =auga-lens-osd-icon=, =auga-lens-osd-monogram=              | The icon, or the letter a generic card shows                 |
+| =auga-lens-osd-value=                                       | The level, as =40%= or =Muted=                               |
+| =auga-lens-osd-bar=, =auga-lens-osd-bar-fill=               | The level bar and its filled part                            |
+| =auga-lens-osd-label=, =auga-lens-osd-detail=               | The name and the detail line                                 |
+| =auga-lens-keyhud=                                          | The key HUD (=auga-lens-keyhud= layer namespace)             |
+| =auga-lens-key=                                             | One key pill                                                 |
+| =auga-lens-key-mod=                                         | A modifier pill (painted in the accent colour)               |
+| =auga-lens-new=                                             | The class that restarts the fade-in animation                |
+| =auga-lens-magnifier=, =auga-lens-zoom=, =auga-lens-picker= | The interactive overlays' layer namespaces                   |
 
 #+begin_src css
-/* ~/.config/auga/style.css, named by #:style-css */
-.auga-key { border-radius: 999px; }
-.auga-osd { padding: 22px 20px; }
+/* ~/.config/auga-lens/style.css, named by #:style-css */
+.auga-lens-key { border-radius: 999px; }
+.auga-lens-osd { padding: 22px 20px; }
 #+end_src
 
 ** Live reload
@@ -868,7 +869,7 @@ stay in force.
 | =no capture program found: 'grim' is not installed=         | Install =grim=, or name a program with =#:capture-command=                                                          |
 | ='grim' could not capture the screen: ...=                  | Usually a session without wlr-screencopy, or =#:output= names a connector that is not there                         |
 | A lens over the wrong monitor                               | Set =#:output "eDP-1"= (or your connector); unset, the capture and the overlay share the display's first monitor    |
-| =auga: output 'X' is not connected; ... on Y=               | =#:output= named a connector that is not there; the overlay fell back to Y                                          |
+| =auga-lens: output 'X' is not connected; ... on Y=          | =#:output= named a connector that is not there; the overlay fell back to Y                                          |
 | A card on the wrong monitor                                 | =#:output= by connector; unset lets the compositor choose                                                           |
 | =no input device is readable= on stderr                     | Add your user to the =input= group (=usermod -aG input $USER=, then log out and in)                                 |
 | =none of the input devices the settings name could be read= | =#:input-devices= names a path the user cannot read, or one that is not there                                       |
@@ -880,7 +881,7 @@ stay in force.
 | The lens, zoom or picker is all black                       | The capture failed or was of another output; =#:output= names the screen, =r= recaptures after a change             |
 | =--print-config= prints nothing and exits 2                 | The settings file raised; the reason is on stderr                                                                   |
 | =--reload= exits 1 while the daemon keeps running           | The daemon's settings file raised; the reason is on the daemon's stderr                                             |
-| A save is not picked up                                     | The daemon watches the file it was started with: =auga --reload= or =auga --config PATH=                            |
+| A save is not picked up                                     | The daemon watches the file it was started with: =auga-lens --reload= or =auga-lens --config PATH=                  |
 | The picker copies a colour but the clipboard is empty       | The Wayland clipboard needs the program to stay alive; with =#:copy-command "wl-copy"= the copy outlives the picker |
 
 * Contributing
@@ -904,7 +905,7 @@ maak release [X.Y.Z] [NOTES]
 
 =scripts/record-demo.scm= records the GIF the top of this README opens with,
 from the program itself in a live Wayland session: a flat slide is shown
-fullscreen (=mpv=) as the backdrop, auga is asked for each of its faces in turn
+fullscreen (=mpv=) as the backdrop, AugaLens is asked for each of its faces in turn
 — the lens, the full-screen zoom, the colour picker, a volume card, a
 brightness card and the key HUD — and a still is taken of every stage with
 =grim= before ImageMagick assembles them into one GIF.  The run is
@@ -915,16 +916,16 @@ slow one.
 The configuration, the recorded key stream and the stills live in a temporary
 directory that is removed when the recording is done (=--keep= leaves it), and
 the run takes a session bus of its own through =dbus-run-session= where that
-is installed, so it never talks to an auga daemon you already have running.
+is installed, so it never talks to an AugaLens daemon you already have running.
 A live session is what it needs, because the demo is about where the overlays
 land: a headless =cage= ignores layer-shell anchors.
 
 It needs =guile= 3.0, =mpv=, =grim=, ImageMagick (=magick=), =wtype=, a
-=target/debug/auga= built with =cargo build=, and =dbus-run-session=:
+=target/debug/auga-lens= built with =cargo build=, and =dbus-run-session=:
 
 #+begin_src sh
-scripts/record-demo.scm                          # writes assets/auga-demo.gif
-scripts/record-demo.scm /tmp/auga.gif --keep     # another path, keep stills
+scripts/record-demo.scm                          # writes assets/auga-lens-demo.gif
+scripts/record-demo.scm /tmp/auga-lens.gif --keep     # another path, keep stills
 #+end_src
 
 ** The headless check

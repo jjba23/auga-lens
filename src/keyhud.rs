@@ -1,4 +1,4 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -74,7 +74,7 @@ impl KeyHudSurface {
     /// Build the window, hidden.  The key HUD is drawn on the monitor, in the
     /// layer and with the margins the settings name.
     pub fn new(application: &gtk::Application, settings: &Settings) -> Self {
-        let window = surface::window(application, "keyhud", "auga key HUD");
+        let window = surface::window(application, "keyhud", "AugaLens key HUD");
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
 
         row.set_halign(gtk::Align::Center);
@@ -82,15 +82,15 @@ impl KeyHudSurface {
 
         let card = gtk::Box::new(gtk::Orientation::Horizontal, 0);
 
-        card.add_css_class("auga-card");
-        card.add_css_class("auga-keyhud");
+        card.add_css_class("auga-lens-card");
+        card.add_css_class("auga-lens-keyhud");
         card.append(&row);
 
         // The card sits in a frame: with `#:shadow?` the frame is the room
         // the soft shadow falls into, and without it the frame is nothing.
         let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
-        frame.add_css_class("auga-frame");
+        frame.add_css_class("auga-lens-frame");
         frame.append(&card);
         window.set_child(Some(&frame));
 
@@ -102,7 +102,7 @@ impl KeyHudSurface {
             #[cfg(feature = "layer-shell")]
             {
                 window.init_layer_shell();
-                window.set_namespace(Some("auga-keyhud"));
+                window.set_namespace(Some("auga-lens-keyhud"));
                 window.set_exclusive_zone(0);
                 // The HUD is feedback: it never takes the keyboard away from
                 // what you were typing into.
@@ -229,10 +229,10 @@ impl KeyHudSurface {
         for label in labels {
             let pill = gtk::Label::new(Some(&label));
 
-            pill.add_css_class("auga-key");
+            pill.add_css_class("auga-lens-key");
 
             if is_modifier_name(&label) {
-                pill.add_css_class("auga-key-mod");
+                pill.add_css_class("auga-lens-key-mod");
             }
 
             row.append(&pill);
@@ -247,8 +247,8 @@ impl KeyHudSurface {
         };
 
         if !visible {
-            window.remove_css_class("auga-new");
-            window.add_css_class("auga-new");
+            window.remove_css_class("auga-lens-new");
+            window.add_css_class("auga-lens-new");
             window.set_visible(true);
         }
     }

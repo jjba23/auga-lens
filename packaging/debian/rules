@@ -1,5 +1,5 @@
 #!/usr/bin/make -f
-# auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+# auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 #
 # SPDX-License-Identifier: MIT
 # Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -12,22 +12,22 @@
 # replacement) and adds --offline to the three cargo commands below.
 #
 # The package deliberately does not depend on, conflict with or replace any
-# other overlay tool: auga draws its own surfaces and reads the backlight and
+# other overlay tool: AugaLens draws its own surfaces and reads the backlight and
 # the sink its own way.
 
 %:
 	dh $@
 
 override_dh_auto_build:
-	cargo build --release --locked --bin auga
+	cargo build --release --locked --bin auga-lens
 
 override_dh_auto_test:
 	cargo test --locked
 
-# scripts/install.sh stages the binary, the (auga config) settings language, the
+# scripts/install.sh stages the binary, the (auga-lens config) settings language, the
 # documents and the logo -- the same tree the Guix and Nix recipes install.
 override_dh_auto_install:
-	scripts/install.sh --prefix=/usr --destdir=$(CURDIR)/debian/auga --no-build
+	scripts/install.sh --prefix=/usr --destdir=$(CURDIR)/debian/auga-lens --no-build
 
 override_dh_auto_clean:
 	cargo clean

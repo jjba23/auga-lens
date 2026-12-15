@@ -1,18 +1,18 @@
-# Template file for 'auga'
+# Template file for 'auga-lens'
 #
 # SPDX-License-Identifier: MIT
 # Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 #
-# auga draws the overlays a desktop reaches for while presenting: a lens, a
+# AugaLens draws the overlays a desktop reaches for while presenting: a lens, a
 # zoom, a colour picker, a key HUD and the frosted volume and brightness
 # card.  It needs a wlr-layer-shell compositor and an input device the user may
 # read for the key HUD; neither is a service manager, so it runs unchanged on
 # Void.
 #
-# Copy this file to void-packages/srcpkgs/auga/template, then
-# `./xbps-src pkg auga`.  The checksum below is GitHub's immutable tag archive
-# for the version above, which is what `xgensum -i auga` reads.
-pkgname=auga
+# Copy this file to void-packages/srcpkgs/auga-lens/template, then
+# `./xbps-src pkg auga-lens`.  The checksum below is GitHub's immutable tag archive
+# for the version above, which is what `xgensum -i auga-lens` reads.
+pkgname=auga-lens
 version=0.1.2
 revision=1
 build_style=cargo
@@ -22,13 +22,13 @@ depends="gtk4 gtk4-layer-shell guile hicolor-icon-theme"
 short_desc="Magnifier, colour picker, key HUD and OSD in Rust, GTK4 and GNU Guile Scheme"
 maintainer="Josep Bigorra <jjbigorra@gmail.com>"
 license="MIT"
-homepage="https://github.com/jjba23/auga"
-changelog="https://raw.githubusercontent.com/jjba23/auga/trunk/NEWS.org"
+homepage="https://github.com/jjba23/auga-lens"
+changelog="https://raw.githubusercontent.com/jjba23/auga-lens/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
 checksum=SKIP
 
 do_install() {
-	# scripts/install.sh stages the binary, the (auga config) settings
+	# scripts/install.sh stages the binary, the (auga-lens config) settings
 	# language, the documents and the logo: the same tree the Guix and Nix
 	# recipes install.  The cargo build style compiles into
 	# target/$RUST_TARGET/release, and --binary names that binary so nothing

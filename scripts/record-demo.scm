@@ -1,6 +1,6 @@
 #!/usr/bin/env guile
 !#
-;; auga -- record the demo GIF the README opens with
+;; auga-lens -- record the demo GIF the README opens with
 ;;
 ;; SPDX-License-Identifier: MIT
 ;; Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -8,7 +8,7 @@
 ;;   scripts/record-demo.scm [OUTPUT] [--keep]
 ;;
 ;; Records the demo from the program itself in a live Wayland session: a flat
-;; slide is shown fullscreen (mpv) as the backdrop, auga is asked for each of
+;; slide is shown fullscreen (mpv) as the backdrop, AugaLens is asked for each of
 ;; its faces in turn, and a still is taken of every stage with grim.  The
 ;; stills are assembled into one GIF with ImageMagick.
 ;;
@@ -22,10 +22,10 @@
 ;; stream and the frames live in a temporary directory that is removed when
 ;; the recording is done (--keep leaves it behind).  The recording runs on a
 ;; session bus of its own through dbus-run-session where that is installed, so
-;; it never talks to an auga daemon you may already be running.
+;; it never talks to an AugaLens daemon you may already be running.
 ;;
 ;; Needs: a live Wayland session (WAYLAND_DISPLAY), guile 3.0, mpv, grim,
-;; ImageMagick (magick), wtype, and target/debug/auga built (cargo build).
+;; ImageMagick (magick), wtype, and target/debug/auga-lens built (cargo build).
 ;;
 ;; The recording is frame-driven and made of stills: every stage waits for the
 ;; pixels it expects -- an overlay dimming the screen, a card appearing, the
@@ -213,14 +213,14 @@
 ;; KEYS is a list of (wtype-args . still-name) after the opening still.
 ;; One still when the overlay opens, then one still per step (a wtype key press
 ;; and the still that follows it), then Escape closes it.
-(define (record-overlay! name auga-arguments opening-delay steps)
+(define (record-overlay! name auga-lens-arguments opening-delay steps)
   (say "stage ~a" name)
   (screenshot probe)
   (let* ((before (sample probe (probe-points)))
          (pid (apply spawn! (format #f "~a/overlay.log" work)
-                     (string-append root "/target/debug/auga")
+                     (string-append root "/target/debug/auga-lens")
                      "--config" (format #f "~a/settings.scm" work)
-                     auga-arguments)))
+                     auga-lens-arguments)))
     (unless (wait-change probe (probe-points) before 50)
       (error (format #f "the ~a did not appear" name)))
     (usleep 150000)
@@ -240,7 +240,7 @@
   (let* ((point (osd-point))
          (before (sample probe (list point)))
          (pid (spawn! (format #f "~a/overlay.log" work)
-                      (string-append root "/target/debug/auga")
+                      (string-append root "/target/debug/auga-lens")
                       "--config" (format #f "~a/settings.scm" work)
                       "--osd" kind level)))
     (unless (wait-change probe (list point) before 50)
@@ -258,7 +258,7 @@
   (let* ((point (key-hud-point))
          (before (sample probe (list point)))
          (pid (spawn! (format #f "~a/daemon.log" work)
-                      (string-append root "/target/debug/auga")
+                      (string-append root "/target/debug/auga-lens")
                       "--config" (format #f "~a/settings.scm" work))))
     (unless (wait-change probe (list point) before 60)
       (error "the key HUD did not appear"))
@@ -266,7 +266,7 @@
     (take-still! "key-hud" delay)
     (system* "sh" "-c"
              (format #f "~a --config ~a --quit >/dev/null 2>&1 || true"
-                     (shell-quote (string-append root "/target/debug/auga"))
+                     (shell-quote (string-append root "/target/debug/auga-lens"))
                      (shell-quote (format #f "~a/settings.scm" work))))
     (wait-gone pid 40)))
 
@@ -285,7 +285,7 @@
                 "-fill" "#1a2333" "-draw" "rectangle 360,260 1560,760"
                 "-font" "DejaVu-Sans-Bold" "-pointsize" "250"
                 "-fill" "#eef1f8" "-gravity" "center"
-                "-annotate" "+0-30" "auga"
+                "-annotate" "+0-30" "AugaLens"
                 "-font" "DejaVu-Sans" "-pointsize" "40"
                 "-fill" "#aab3c5" "-annotate" "+0+170"
                 "a lens, a zoom, a colour picker, a key HUD and a volume card"
@@ -303,8 +303,8 @@
 (define (write-settings file keys-device)
   (call-with-output-file file
     (lambda (port)
-      (format port "(use-modules (auga config))\n\n")
-      (format port "(auga!\n")
+      (format port "(use-modules (auga-lens config))\n\n")
+      (format port "(auga-lens!\n")
       (format port " #:foreground \"#f2f0eb\"\n")
       (format port " #:background \"#141a26\"\n")
       (format port " #:accent \"#7aa2f7\"\n")
@@ -381,7 +381,7 @@
 
 (define (parse-args arguments)
   (let loop ((left arguments) (output #f) (keep #f))
-    (cond ((null? left) (values (or output (string-append root "/assets/auga-demo.gif"))
+    (cond ((null? left) (values (or output (string-append root "/assets/auga-lens-demo.gif"))
                                 keep))
           ((member (car left) '("-h" "--help"))
            (display "Usage: scripts/record-demo.scm [OUTPUT] [--keep]\n")
@@ -398,11 +398,11 @@
    '("mpv" "grim" "magick" "wtype"))
   (unless (getenv "WAYLAND_DISPLAY")
     (error "no Wayland session to record (WAYLAND_DISPLAY is not set)"))
-  (unless (file-exists? (string-append root "/target/debug/auga"))
-    (error "target/debug/auga is missing; run `cargo build' first")))
+  (unless (file-exists? (string-append root "/target/debug/auga-lens"))
+    (error "target/debug/auga-lens is missing; run `cargo build' first")))
 
 (define (make-work-dir)
-  (let* ((port (open-pipe* OPEN_READ "mktemp" "-d" "/tmp/auga-demo-XXXXXX"))
+  (let* ((port (open-pipe* OPEN_READ "mktemp" "-d" "/tmp/auga-lens-demo-XXXXXX"))
          (line (read-line port)))
     (close-pipe port)
     (string-trim-both line)))
@@ -418,7 +418,7 @@
   (setenv "XDG_CONFIG_HOME" (string-append work "/config"))
   (setenv "XDG_CACHE_HOME" (string-append work "/cache"))
   (setenv "XDG_DATA_HOME" (string-append work "/data"))
-  (setenv "AUGA_SCHEME_DIR" (string-append root "/scheme"))
+  (setenv "AUGA_LENS_SCHEME_DIR" (string-append root "/scheme"))
   (must-run "mkdir" "mkdir" "-p"
             (string-append work "/config")
             (string-append work "/cache")
@@ -476,11 +476,11 @@
 
 (define (main)
   (let-values (((output keep?) (parse-args args)))
-    ;; A session of our own: an auga daemon started by the recording must not
+    ;; A session of our own: an AugaLens daemon started by the recording must not
     ;; be forwarded to one the session may already be running.
-    (when (and (not (getenv "AUGA_RECORD_SESSION"))
+    (when (and (not (getenv "AUGA_LENS_RECORD_SESSION"))
                (zero? (system* "sh" "-c" "command -v dbus-run-session >/dev/null 2>&1")))
-      (setenv "AUGA_RECORD_SESSION" "1")
+      (setenv "AUGA_LENS_RECORD_SESSION" "1")
       (let ((status (apply system* "dbus-run-session" "--"
                            "guile" "--no-auto-compile"
                            script (if keep? (list output "--keep") (list output)))))

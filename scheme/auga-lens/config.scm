@@ -1,4 +1,4 @@
-;; auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+;; auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 ;;
 ;; SPDX-License-Identifier: MIT
 ;; Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -8,9 +8,9 @@
 ;; A settings file is Scheme that imports this module and says what the
 ;; magnifier, the key HUD and the OSD look like:
 ;;
-;;   (use-modules (auga config))
+;;   (use-modules (auga-lens config))
 ;;
-;;   (auga!
+;;   (auga-lens!
 ;;    #:material 'glass
 ;;    #:radius 22
 ;;    #:opacity 0.86
@@ -18,27 +18,27 @@
 ;;    #:key-hud-position 'bottom-right
 ;;    #:osd-position 'bottom-center)
 ;;
-;; A keyword the file does not write keeps the default `(auga-defaults)`
+;; A keyword the file does not write keeps the default `(auga-lens-defaults)`
 ;; prints.  `#f` is a value like any other: it turns a boolean off, and names no
 ;; file or output for the keys that carry one.  A key this page does not know is
-;; ignored, so a settings file written for a newer auga still loads.
+;; ignored, so a settings file written for a newer AugaLens still loads.
 ;;
 ;; What *is* checked is a value whose name is wrong: `#:lens-shape 'oval` is a
 ;; typo, and a lens that silently became a circle would hide it.  The error
 ;; names the key, the value it was given and the names it accepts.
 
-(define-module (auga config)
+(define-module (auga-lens config)
   #:use-module (ice-9 format)
-  #:export (auga!
-            auga-settings
-            auga-reset!
-            auga-defaults
-            auga-expand
-            auga-positions
-            auga-shapes
-            auga-formats
-            auga-layers
-            auga-materials))
+  #:export (auga-lens!
+            auga-lens-settings
+            auga-lens-reset!
+            auga-lens-defaults
+            auga-lens-expand
+            auga-lens-positions
+            auga-lens-shapes
+            auga-lens-formats
+            auga-lens-layers
+            auga-lens-materials))
 
 ;; ---------------------------------------------------------------------------
 ;; What the program knows
@@ -56,7 +56,7 @@
 (define %materials '(plain glass))
 
 ;; Every value a settings file keeps when it says nothing: the same ones the
-;; program's own defaults have, spelled once so `(auga-defaults)` can print them.
+;; program's own defaults have, spelled once so `(auga-lens-defaults)` can print them.
 (define %defaults
   '((style-css . #f)
     (foreground . "#f2f0eb")
@@ -111,7 +111,7 @@
     (copy-command . #f)))
 
 ;; The settings this configuration describes, as the alist the Rust side
-;; decodes.  `#f` until `auga!` is called.
+;; decodes.  `#f` until `auga-lens!` is called.
 (define %settings #f)
 
 ;; A keyword the caller did not name.  It has to be distinguishable from every
@@ -164,7 +164,7 @@
 
 ;; A leading `~' is the user's home directory: paths are written down by hand,
 ;; and a settings file should not need a shell to expand the one everybody types.
-(define (auga-expand path)
+(define (auga-lens-expand path)
   (let ((home (getenv "HOME")))
     (if (and (string? path)
              home
@@ -181,14 +181,14 @@
 
 (define (%optional-path who value)
   (let ((path (%optional who value)))
-    (and path (auga-expand path))))
+    (and path (auga-lens-expand path))))
 
 ;; A path or a list of paths, each with a leading `~' expanded: `#:input-devices
 ;; "/dev/input/event3"' reads one keyboard, and `#f' reads every readable one.
 (define (%paths who value)
   (define (one path)
     (if (string? path)
-        (auga-expand path)
+        (auga-lens-expand path)
         (%complain who (format #f "expects paths, not ~s" path))))
 
   (cond ((not value) #f)
@@ -202,20 +202,20 @@
 ;; The names every name-valued key accepts
 ;; ---------------------------------------------------------------------------
 
-(define (auga-positions) %positions)
-(define (auga-shapes) %shapes)
-(define (auga-formats) %formats)
-(define (auga-layers) %layers)
-(define (auga-materials) %materials)
+(define (auga-lens-positions) %positions)
+(define (auga-lens-shapes) %shapes)
+(define (auga-lens-formats) %formats)
+(define (auga-lens-layers) %layers)
+(define (auga-lens-materials) %materials)
 
 ;; The values a settings file keeps when it says nothing.
-(define (auga-defaults) %defaults)
+(define (auga-lens-defaults) %defaults)
 
 ;; ---------------------------------------------------------------------------
 ;; The entry point
 ;; ---------------------------------------------------------------------------
 
-(define* (auga!
+(define* (auga-lens!
           #:key
           ;; The palette and material of every surface.
           (style-css %unset)
@@ -344,17 +344,17 @@
                                              (pick 'copy-command copy-command)))))
   %settings)
 
-;; The defaults, spelled once: a file that never calls `(auga!)` gets exactly
-;; what `(auga!)` with no arguments gives.
+;; The defaults, spelled once: a file that never calls `(auga-lens!)` gets exactly
+;; what `(auga-lens!)` with no arguments gives.
 (define (default-settings)
-  (auga!))
+  (auga-lens!))
 
 ;; What the Rust reader asks for.
-(define (auga-settings)
+(define (auga-lens-settings)
   (or %settings (default-settings)))
 
 ;; Forget what the last file said.  The reader calls this before evaluating a
-;; file, so a save that removes the `(auga!)` call goes back to the defaults.
-(define (auga-reset!)
+;; file, so a save that removes the `(auga-lens!)` call goes back to the defaults.
+(define (auga-lens-reset!)
   (set! %settings #f)
   #f)

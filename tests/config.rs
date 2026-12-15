@@ -1,14 +1,14 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
-//! auga's own Scheme configuration, read without a shell and without a
+//! AugaLens's own Scheme configuration, read without a shell and without a
 //! display: every key the language exposes, the defaults a file that says
 //! nothing keeps, the names it refuses, and the two failures — a file that
 //! raises and a file that is not there.
 //!
-//! The decoded settings are checked through the library ([`auga::settings`]),
+//! The decoded settings are checked through the library ([`auga_lens::settings`]),
 //! and the program is run to prove `--print-config` is headless: once for a
 //! complete file, once for a broken one.
 //!
@@ -19,8 +19,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use auga::settings::{self, Settings};
-use auga::{ColourFormat, LensShape, Material, Position, SurfaceLayer, VERSION};
+use auga_lens::settings::{self, Settings};
+use auga_lens::{ColourFormat, LensShape, Material, Position, SurfaceLayer, VERSION};
 
 fn write(directory: &Path, name: &str, body: &str) -> PathBuf {
     let path = directory.join(name);
@@ -33,7 +33,7 @@ fn write(directory: &Path, name: &str, body: &str) -> PathBuf {
 /// The program the test binary was built beside.  `--print-config` returns
 /// before GTK is started, so running it needs no display.
 fn program() -> &'static str {
-    env!("CARGO_BIN_EXE_auga")
+    env!("CARGO_BIN_EXE_auga-lens")
 }
 
 fn print_config(config: &Path) -> std::process::Output {
@@ -55,9 +55,9 @@ fn main() {
         directory.path(),
         "full.scm",
         r##"
-(use-modules (auga config))
-(auga!
- #:style-css "~/auga-style.css"
+(use-modules (auga-lens config))
+(auga-lens!
+ #:style-css "~/auga-lens-style.css"
  #:foreground "#ebdbb2"
  #:background "#1d2021"
  #:accent "#83a598"
@@ -105,7 +105,7 @@ fn main() {
 
     assert_eq!(
         settings.style_css,
-        Some(PathBuf::from(format!("{home}/auga-style.css")))
+        Some(PathBuf::from(format!("{home}/auga-lens-style.css")))
     );
     assert_eq!(settings.foreground, "#ebdbb2");
     assert_eq!(settings.background, "#1d2021");
@@ -163,19 +163,19 @@ fn main() {
     let defaults = settings::load(&write(
         directory.path(),
         "empty.scm",
-        "(use-modules (auga config))\n(auga!)\n",
+        "(use-modules (auga-lens config))\n(auga-lens!)\n",
     ))
     .expect("an empty configuration is read");
     let built_in = Settings::default();
 
     assert_eq!(defaults, built_in);
 
-    // A file that stops calling `(auga!)` goes back to the defaults rather
+    // A file that stops calling `(auga-lens!)` goes back to the defaults rather
     // than keeping the settings the previous save asked for.
     let forgotten = settings::load(&write(
         directory.path(),
         "forgotten.scm",
-        "(use-modules (auga config))\n;; nothing configured any more\n",
+        "(use-modules (auga-lens config))\n;; nothing configured any more\n",
     ))
     .expect("a file that configures nothing is read");
 
@@ -185,8 +185,8 @@ fn main() {
     let unset = settings::load(&write(
         directory.path(),
         "unset.scm",
-        "(use-modules (auga config))\n\
-         (auga! #:key-hud? #f #:osd? #f #:style-css #f #:output #f #:font #f)\n",
+        "(use-modules (auga-lens config))\n\
+         (auga-lens! #:key-hud? #f #:osd? #f #:style-css #f #:output #f #:font #f)\n",
     ))
     .expect("a boolean off and a value unset are read");
 
@@ -201,7 +201,7 @@ fn main() {
     let one_device = settings::load(&write(
         directory.path(),
         "one-device.scm",
-        "(use-modules (auga config)) (auga! #:input-devices \"~/event3\")\n",
+        "(use-modules (auga-lens config)) (auga-lens! #:input-devices \"~/event3\")\n",
     ))
     .expect("one named input device is read");
 
@@ -215,8 +215,8 @@ fn main() {
     let names = settings::load(&write(
         directory.path(),
         "names.scm",
-        "(use-modules (auga config))\n\
-         (auga! #:lens-shape \"Square\" #:picker-format \"HSL\" \
+        "(use-modules (auga-lens config))\n\
+         (auga-lens! #:lens-shape \"Square\" #:picker-format \"HSL\" \
           #:key-hud-position 'Top-Right #:osd-position \"Bottom-Center\" \
           #:layer \"TOP\" #:lens-size 999999 #:lens-zoom 0.01 \
           #:key-hud-size 1 #:key-hud-timeout 5 #:osd-timeout 999999 \
@@ -239,11 +239,11 @@ fn main() {
     assert_eq!(names.zoom_factor, names.zoom_max);
 
     // A key the language does not know is ignored, and the file still loads:
-    // a settings file written for a newer auga still works here.
+    // a settings file written for a newer AugaLens still works here.
     let extended = settings::load(&write(
         directory.path(),
         "extended.scm",
-        "(use-modules (auga config))\n(auga! #:lens-size 200 #:future-key 1)\n",
+        "(use-modules (auga-lens config))\n(auga-lens! #:lens-size 200 #:future-key 1)\n",
     ))
     .expect("an unknown keyword is ignored");
 
@@ -255,41 +255,41 @@ fn main() {
         directory.path(),
         "helpers.scm",
         r#"
-(use-modules (auga config))
-(auga! #:style-css (auga-expand "~/auga/style.css"))
+(use-modules (auga-lens config))
+(auga-lens! #:style-css (auga-lens-expand "~/auga-lens/style.css"))
 "#,
     ))
     .expect("the helpers are read");
 
     assert_eq!(
         helpers.style_css,
-        Some(PathBuf::from(format!("{home}/auga/style.css")))
+        Some(PathBuf::from(format!("{home}/auga-lens/style.css")))
     );
 
     // A value whose name is wrong is reported, with the names that would have
     // worked — a typo must not silently become the default.
     for (name, body, wanted) in [
-        ("bad-shape.scm", "(auga! #:lens-shape 'oval)", "circle"),
+        ("bad-shape.scm", "(auga-lens! #:lens-shape 'oval)", "circle"),
         (
             "bad-position.scm",
-            "(auga! #:key-hud-position 'middle)",
+            "(auga-lens! #:key-hud-position 'middle)",
             "bottom-center",
         ),
-        ("bad-format.scm", "(auga! #:picker-format 'cmyk)", "hex"),
-        ("bad-layer.scm", "(auga! #:layer 'below)", "overlay"),
-        ("bad-whole.scm", "(auga! #:lens-size -5)", "whole number"),
+        ("bad-format.scm", "(auga-lens! #:picker-format 'cmyk)", "hex"),
+        ("bad-layer.scm", "(auga-lens! #:layer 'below)", "overlay"),
+        ("bad-whole.scm", "(auga-lens! #:lens-size -5)", "whole number"),
         (
             "bad-real.scm",
-            "(auga! #:opacity \"half\")",
+            "(auga-lens! #:opacity \"half\")",
             "non-negative number",
         ),
-        ("bad-bool.scm", "(auga! #:osd? 'yes)", "expects #t or #f"),
-        ("bad-material.scm", "(auga! #:material 'marble)", "plain"),
+        ("bad-bool.scm", "(auga-lens! #:osd? 'yes)", "expects #t or #f"),
+        ("bad-material.scm", "(auga-lens! #:material 'marble)", "plain"),
     ] {
         let broken = write(
             directory.path(),
             name,
-            &format!("(use-modules (auga config))\n{body}\n"),
+            &format!("(use-modules (auga-lens config))\n{body}\n"),
         );
         let error = settings::load(&broken).expect_err("the name is refused");
 
@@ -303,7 +303,7 @@ fn main() {
     let broken = write(
         directory.path(),
         "broken.scm",
-        "(use-modules (auga config)) (auga! #:lens-size (list",
+        "(use-modules (auga-lens config)) (auga-lens! #:lens-size (list",
     );
 
     assert!(settings::load(&broken).is_err());
@@ -328,7 +328,7 @@ fn main() {
     let output = String::from_utf8_lossy(&printed.stdout);
 
     assert!(
-        output.contains(&format!("auga {VERSION} settings")),
+        output.contains(&format!("auga-lens {VERSION} settings")),
         "{output}"
     );
     assert!(output.contains("lens-size: 300"), "{output}");
@@ -382,5 +382,5 @@ fn main() {
         assert!(path.is_absolute(), "{} is relative", path.display());
     }
 
-    println!("auga config: ok");
+    println!("auga-lens config: ok");
 }

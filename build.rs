@@ -1,4 +1,4 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -12,7 +12,7 @@ fn main() {
     probe_guile();
 
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-env-changed=AUGA_SCHEME_DIR");
+    println!("cargo:rerun-if-env-changed=AUGA_LENS_SCHEME_DIR");
 }
 
 /// Guile is a C library with no stable Rust crate that tracks this project's
@@ -23,5 +23,5 @@ fn probe_guile() {
     pkg_config::Config::new()
         .atleast_version("3.0")
         .probe("guile-3.0")
-        .expect("auga needs GNU Guile 3.0 development files (guile-3.0.pc)");
+        .expect("AugaLens needs GNU Guile 3.0 development files (guile-3.0.pc)");
 }

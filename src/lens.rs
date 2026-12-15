@@ -1,4 +1,4 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -42,7 +42,7 @@ use crate::settings::{MAX_LENS_ZOOM, MIN_LENS_ZOOM, Settings};
 use crate::surface;
 
 thread_local! {
-    /// The one interactive overlay this process draws.  A second `auga --lens`
+    /// The one interactive overlay this process draws.  A second `auga-lens --lens`
     /// replaces it rather than stacking a surface under an exclusive keyboard.
     static CURRENT: RefCell<Option<LensOverlay>> = const { RefCell::new(None) };
 }
@@ -59,17 +59,17 @@ impl Mode {
     /// The layer namespace a compositor's window rules can name.
     pub fn namespace(self) -> &'static str {
         match self {
-            Self::Lens => "auga-lens",
-            Self::Zoom => "auga-zoom",
-            Self::Picker => "auga-picker",
+            Self::Lens => "auga-lens-magnifier",
+            Self::Zoom => "auga-lens-zoom",
+            Self::Picker => "auga-lens-picker",
         }
     }
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Lens => "auga lens",
-            Self::Zoom => "auga zoom",
-            Self::Picker => "auga colour picker",
+            Self::Lens => "AugaLens magnifier",
+            Self::Zoom => "AugaLens zoom",
+            Self::Picker => "AugaLens colour picker",
         }
     }
 }
@@ -145,7 +145,7 @@ impl LensOverlay {
             && let Some(fallback) = surface::connector(monitor.as_ref())
         {
             eprintln!(
-                "auga: output '{named}' is not connected; capturing and drawing on {fallback}"
+                "auga-lens: output '{named}' is not connected; capturing and drawing on {fallback}"
             );
         }
 
@@ -343,7 +343,7 @@ impl LensOverlay {
             CURRENT.with(|current| {
                 current.borrow_mut().take();
             });
-            // A one-shot `auga --lens` exits when its overlay is gone; the
+            // A one-shot `auga-lens --lens` exits when its overlay is gone; the
             // resident daemon's hook does nothing.
             crate::idle();
 
@@ -571,7 +571,7 @@ impl State {
             copied = copy_with(command, &text);
 
             if !copied {
-                eprintln!("auga: could not run the copy command '{command}'; using the clipboard");
+                eprintln!("auga-lens: could not run the copy command '{command}'; using the clipboard");
             }
         }
 
@@ -597,7 +597,7 @@ impl State {
                 self.frame = frame;
                 self.surface = surface;
             }
-            Err(message) => eprintln!("auga: {message}"),
+            Err(message) => eprintln!("auga-lens: {message}"),
         }
     }
 
@@ -1047,9 +1047,9 @@ mod tests {
 
     #[test]
     fn every_mode_has_its_own_layer_namespace() {
-        assert_eq!(Mode::Lens.namespace(), "auga-lens");
-        assert_eq!(Mode::Zoom.namespace(), "auga-zoom");
-        assert_eq!(Mode::Picker.namespace(), "auga-picker");
+        assert_eq!(Mode::Lens.namespace(), "auga-lens-magnifier");
+        assert_eq!(Mode::Zoom.namespace(), "auga-lens-zoom");
+        assert_eq!(Mode::Picker.namespace(), "auga-lens-picker");
         assert_eq!(Mode::default(), Mode::Lens);
     }
 

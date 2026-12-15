@@ -3,7 +3,7 @@
 #+email: jjbigorra@gmail.com
 #+options: toc:nil
 
-All notable changes to auga. Changes are listed per release (tag), and within
+All notable changes to AugaLens. Changes are listed per release (tag), and within
 each release under what was added, changed or verified.
 
 This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioning]].
@@ -24,8 +24,8 @@ Nothing yet. This is where the next release's entries will go.
   =#:border-width= (default 1, clamped to 0–8; 0 draws no border) sizes the
   card border, and =#:shadow? #t= draws a soft drop shadow with the room it
   needs kept inside the surface itself — 14 px of padding around the card,
-  carried by the =auga-frame= wrapper.  The Scheme module exports
-  =(auga-materials)= and refuses a material name it does not know like any
+  carried by the =auga-lens-frame= wrapper.  The Scheme module exports
+  =(auga-lens-materials)= and refuses a material name it does not know like any
   other checked name.
 
 - *Colours are CSS values everywhere.*  =#:background=, =#:foreground=,
@@ -41,13 +41,13 @@ Nothing yet. This is where the next release's entries will go.
 - *The blur rules, documented.*  The README's new section says what the glass
   material draws and what it cannot: a Wayland client cannot blur what is
   behind its own surface, and GTK's =filter: blur()= blurs its own widget, so
-  the blur is a compositor rule on the =auga-osd= and =auga-keyhud= layer
+  the blur is a compositor rule on the =auga-lens-osd= and =auga-lens-keyhud= layer
   namespaces — with the niri =layer-rule= block and the Hyprland =layerrule=s
   written out, and KWin blurring them by default.
 
 - *The reproducible demo GIF.*  =scripts/record-demo.scm= records
-  =assets/auga-demo.gif= from the program itself in a live Wayland session: a
-  flat slide shown fullscreen with =mpv= as the backdrop, auga asked for each
+  =assets/auga-lens-demo.gif= from the program itself in a live Wayland session: a
+  flat slide shown fullscreen with =mpv= as the backdrop, AugaLens asked for each
   of its faces in turn — the lens, the full-screen zoom, the colour picker, a
   volume card, a brightness card, the key HUD — a still per stage taken with
   =grim= once the pixels expected are on screen, and ImageMagick assembling
@@ -60,7 +60,7 @@ Nothing yet. This is where the next release's entries will go.
 
 - *The default corners.*  The OSD card now sits at =bottom-center= and the key
   HUD at =bottom-right= (the OSD was =top-right=, the key HUD
-  =bottom-center=).  =(auga-defaults)=, =auga --print-config= and the README
+  =bottom-center=).  =(auga-lens-defaults)=, =auga-lens --print-config= and the README
   agree on the pair.
 
 - *The README's settings reference* has the three new keys, the colour note,
@@ -72,9 +72,9 @@ Nothing yet. This is where the next release's entries will go.
 - =cargo fmt --all --check=, =cargo clippy --offline --all-targets -- -D
   warnings= in the four feature combinations, and =cargo test --offline
   --locked= on this tree: 48 library tests, 4 command-line tests and the
-  harness-less =config= test (=auga config: ok=).
+  harness-less =config= test (=auga-lens config: ok=).
 - =scripts/headless-check.sh= passes 50 assertions in a headless =cage=
-  session with the glass card, the =auga-frame= wrapper and the new defaults;
+  session with the glass card, the =auga-lens-frame= wrapper and the new defaults;
   the recorded key stream, the daemon verbs and the live reload are unchanged
   and still green.
 - On the live niri session, =scripts/record-demo.scm= recorded the 11-stage
@@ -168,30 +168,30 @@ Nothing yet. This is where the next release's entries will go.
 
 * v0.1.0 (2026-12-15)
 
-The first release.  auga is one program with four faces — a lens, a zoom, a
+The first release.  AugaLens is one program with four faces — a lens, a zoom, a
 colour picker and the two cards a session draws on its own (the key HUD and the
 volume/brightness OSD) — all on GTK4 layer-shell surfaces and configured by a
 GNU Guile Scheme settings file it evaluates itself.
 
 ** Added
 
-- *The lens* (=auga --lens=).  A circle (or square, =#:lens-shape=) around the
+- *The lens* (=auga-lens --lens=).  A circle (or square, =#:lens-shape=) around the
   pointer that magnifies what is under it: the pointer drags it, the wheel
   changes how much it magnifies (=#:lens-zoom=), =#:lens-size= is its diameter,
   =#:lens-border= its rim, =#:lens-dim= how far the rest of the output is
   darkened, =#:lens-crosshair?= the crosshair through its middle.  A colour chip
   under the lens reads the colour under the pointer as hex, rgb or hsl, and =c=
   copies it.
-- *The full-screen zoom* (=auga --zoom [FACTOR]=).  The whole output magnified
+- *The full-screen zoom* (=auga-lens --zoom [FACTOR]=).  The whole output magnified
   around the pointer — the pointer pans, the wheel zooms, =#:zoom-factor=,
   =#:zoom-min=, =#:zoom-max= and =#:zoom-step= say how far and how fast.
-- *The colour picker* (=auga --pick=).  The lens again at =#:picker-zoom=, with
+- *The colour picker* (=auga-lens --pick=).  The lens again at =#:picker-zoom=, with
   the captured pixels drawn as a grid (=#:picker-grid?=, =g= toggles it) and the
   pixel being read boxed in the accent colour.  A click, Enter or =c= copies the
   colour in =#:picker-format= (='hex=, ='rgb= or ='hsl=) and prints it; the
   picker closes, so a keybinding is one command.  With =#:copy-command= the
   text goes to that program's stdin instead of the GDK clipboard.
-- *The key HUD* (=auga --key-hud=, or the bare =auga= daemon).  Reads the key
+- *The key HUD* (=auga-lens --key-hud=, or the bare =auga-lens= daemon).  Reads the key
   events from =/dev/input/event*= and shows the keys being pressed as pills:
   the held modifiers once each in reading order (Ctrl, Alt, Shift, Super), then
   the other held keys in the order they went down.  A tap lingers for
@@ -200,14 +200,14 @@ GNU Guile Scheme settings file it evaluates itself.
   configure it.  Unset reads every readable =/dev/input/event*=;
   =#:input-devices= names one device or a list (for a session whose second
   keyboard is a barcode scanner or a presentation clicker that should not be
-  shown).  No input device is readable?  The rest of auga still runs and a line
+  shown).  No input device is readable?  The rest of AugaLens still runs and a line
   on stderr says why the HUD is off.
 - *The volume and brightness OSD*.  The volume and brightness card: an icon, a level, the
   name, and gone after =#:osd-timeout=.  The daemon watches the backlight in
   =/sys/class/backlight= and the default sink through =pactl subscribe= /
   =pactl get-sink-volume= (or =wpctl= on a WirePlumber session), and draws one
-  whenever either moves — whoever moved it.  =auga --osd volume 40=,
-  =auga --osd brightness 70=, =auga --osd microphone mute= and any word at all
+  whenever either moves — whoever moved it.  =auga-lens --osd volume 40=,
+  =auga-lens --osd brightness 70=, =auga-lens --osd microphone mute= and any word at all
   show one on demand, for a keybinding that changed the level itself.
   =#:osd-position=, =#:osd-size=, =#:osd-timeout=, =#:osd?=,
   =#:watch-brightness?= and =#:watch-volume?= configure it.
@@ -215,9 +215,9 @@ GNU Guile Scheme settings file it evaluates itself.
   overlay opens (=grim -o CONNECTOR -= for =#:output=, =grim -= otherwise),
   decoded by gdk-pixbuf; =#:capture-command= names another program that writes
   a PNG to stdout.  =r= takes a fresh capture while the overlay is up.
-- *The settings language*: =(auga config)= with =(auga! ...)=, =auga-settings=,
-  =auga-reset!=, =auga-defaults=, =auga-expand= and the name lists
-  =auga-positions=, =auga-shapes=, =auga-formats= and =auga-layers=.  A name
+- *The settings language*: =(auga-lens config)= with =(auga-lens! ...)=, =auga-lens-settings=,
+  =auga-lens-reset!=, =auga-lens-defaults=, =auga-lens-expand= and the name lists
+  =auga-lens-positions=, =auga-lens-shapes=, =auga-lens-formats= and =auga-lens-layers=.  A name
   may be a symbol or a string in any case; a name that is wrong is reported
   with the names that would have worked; a key the language does not know is
   ignored; =#f= turns a boolean off and names no file or output.  The file is
@@ -229,8 +229,8 @@ GNU Guile Scheme settings file it evaluates itself.
   daemon is a single-instance GApplication, so the interactive verbs are
   forwarded to it; a one-shot invocation (=--osd=, =--lens=, =--pick=, ...)
   exits when its surface is gone.
-- *The control interface*, =org.jointhefreeworld.auga.Control= at
-  =/org/jointhefreeworld/auga/Control=: =Reload()=, =ShowOsd(kind, level,
+- *The control interface*, =org.jointhefreeworld.augalens.Control= at
+  =/org/jointhefreeworld/augalens/Control=: =Reload()=, =ShowOsd(kind, level,
   detail, muted)= and =Quit()=.  The three verbs that have an answer —
   =--reload=, =--osd= and =--quit= — ask the running daemon over it and exit
   with its answer (1 when the settings file raised or the OSD is off, 0
@@ -295,7 +295,7 @@ GNU Guile Scheme settings file it evaluates itself.
   uses an idle source).  The OSD's lifetime also starts now when its frame has
   been painted rather than when it was asked for, so a slow first start cannot
   hide the card before it is drawn.
-- =auga --version= and =auga --print-config= run with no display and no
+- =auga-lens --version= and =auga-lens --print-config= run with no display and no
   compositor.
 
 ** Not verified

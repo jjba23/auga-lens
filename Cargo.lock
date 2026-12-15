@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "auga"
+name = "auga-lens"
 version = "0.1.2"
 dependencies = [
  "gtk4",

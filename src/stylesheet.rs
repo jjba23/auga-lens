@@ -1,9 +1,9 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
-//! The stylesheet every auga surface wears.
+//! The stylesheet every AugaLens surface wears.
 //!
 //! A palette described in Scheme becomes CSS once: the OSD card, the key HUD
 //! and the lens readout are GTK widgets, so the colours, the radius, the
@@ -163,11 +163,11 @@ pub fn css(settings: &Settings) -> String {
         "rgba(255, 255, 255, 0.10)"
     };
 
-    let mut css = String::from("/* auga -- generated from the settings file */\n");
+    let mut css = String::from("/* auga-lens -- generated from the settings file */\n");
 
     rule(
         &mut css,
-        "window.auga-surface",
+        "window.auga-lens-surface",
         &[
             "background-color: transparent;".to_owned(),
             "background-image: none;".to_owned(),
@@ -176,12 +176,12 @@ pub fn css(settings: &Settings) -> String {
     );
     rule(
         &mut css,
-        ".auga-frame",
+        ".auga-lens-frame",
         &[format!("padding: {frame_padding}px;")],
     );
     rule(
         &mut css,
-        ".auga-card",
+        ".auga-lens-card",
         &[
             format!("background-color: {card};"),
             glass_wash,
@@ -193,10 +193,10 @@ pub fn css(settings: &Settings) -> String {
             font_size,
         ],
     );
-    rule(&mut css, ".auga-osd", &["padding: 16px 18px;".to_owned()]);
+    rule(&mut css, ".auga-lens-osd", &["padding: 16px 18px;".to_owned()]);
     rule(
         &mut css,
-        ".auga-osd-icon",
+        ".auga-lens-osd-icon",
         &[
             format!("color: {foreground_css};"),
             "opacity: 0.92;".to_owned(),
@@ -204,7 +204,7 @@ pub fn css(settings: &Settings) -> String {
     );
     rule(
         &mut css,
-        ".auga-osd-monogram",
+        ".auga-lens-osd-monogram",
         &[
             format!("color: {foreground_css};"),
             "font-weight: 700;".to_owned(),
@@ -212,7 +212,7 @@ pub fn css(settings: &Settings) -> String {
     );
     rule(
         &mut css,
-        ".auga-osd-value",
+        ".auga-lens-osd-value",
         &[
             "font-size: 150%;".to_owned(),
             "font-weight: 700;".to_owned(),
@@ -220,7 +220,7 @@ pub fn css(settings: &Settings) -> String {
     );
     rule(
         &mut css,
-        ".auga-osd-bar",
+        ".auga-lens-osd-bar",
         &[
             "background-color: rgba(255, 255, 255, 0.16);".to_owned(),
             "border-radius: 999px;".to_owned(),
@@ -229,7 +229,7 @@ pub fn css(settings: &Settings) -> String {
     );
     rule(
         &mut css,
-        ".auga-osd-bar-fill",
+        ".auga-lens-osd-bar-fill",
         &[
             format!("background-color: {accent_css};"),
             "border-radius: 999px;".to_owned(),
@@ -238,22 +238,22 @@ pub fn css(settings: &Settings) -> String {
     );
     rule(
         &mut css,
-        ".auga-osd-label",
+        ".auga-lens-osd-label",
         &["font-size: 85%;".to_owned(), "opacity: 0.72;".to_owned()],
     );
     rule(
         &mut css,
-        ".auga-osd-detail",
+        ".auga-lens-osd-detail",
         &["font-size: 80%;".to_owned(), "opacity: 0.55;".to_owned()],
     );
     rule(
         &mut css,
-        ".auga-keyhud",
+        ".auga-lens-keyhud",
         &["padding: 10px 14px;".to_owned()],
     );
     rule(
         &mut css,
-        ".auga-key",
+        ".auga-lens-key",
         &[
             format!("background-color: {key_background};"),
             glass_key_wash,
@@ -268,7 +268,7 @@ pub fn css(settings: &Settings) -> String {
     );
     rule(
         &mut css,
-        ".auga-key-mod",
+        ".auga-lens-key-mod",
         &[
             format!("background-color: {};", accent.css(accent_alpha * 0.9)),
             format!("color: {};", accent.contrast().hex()),
@@ -277,12 +277,12 @@ pub fn css(settings: &Settings) -> String {
     );
     let _ = writeln!(
         css,
-        "@keyframes auga-fade-in {{\n  from {{ opacity: 0; }}\n  to {{ opacity: 1; }}\n}}"
+        "@keyframes auga-lens-fade-in {{\n  from {{ opacity: 0; }}\n  to {{ opacity: 1; }}\n}}"
     );
     rule(
         &mut css,
-        ".auga-new",
-        &["animation: auga-fade-in 140ms ease-out;".to_owned()],
+        ".auga-lens-new",
+        &["animation: auga-lens-fade-in 140ms ease-out;".to_owned()],
     );
 
     if let Some(path) = &settings.style_css
@@ -368,19 +368,19 @@ mod tests {
         assert!(css.contains("color: #000000;"), "{css}");
         // The rules the surfaces use are all there.
         for class in [
-            "auga-surface",
-            "auga-frame",
-            "auga-card",
-            "auga-osd",
-            "auga-osd-icon",
-            "auga-osd-bar",
-            "auga-osd-bar-fill",
-            "auga-osd-value",
-            "auga-osd-label",
-            "auga-keyhud",
-            "auga-key",
-            "auga-key-mod",
-            "auga-new",
+            "auga-lens-surface",
+            "auga-lens-frame",
+            "auga-lens-card",
+            "auga-lens-osd",
+            "auga-lens-osd-icon",
+            "auga-lens-osd-bar",
+            "auga-lens-osd-bar-fill",
+            "auga-lens-osd-value",
+            "auga-lens-osd-label",
+            "auga-lens-keyhud",
+            "auga-lens-key",
+            "auga-lens-key-mod",
+            "auga-lens-new",
         ] {
             assert!(css.contains(class), "{class} is missing:\n{css}");
         }
@@ -530,7 +530,7 @@ mod tests {
         let directory = tempfile::tempdir().expect("a temporary directory");
         let path = directory.path().join("style.css");
 
-        std::fs::write(&path, ".auga-osd { padding: 40px; }\n").expect("write");
+        std::fs::write(&path, ".auga-lens-osd { padding: 40px; }\n").expect("write");
 
         let settings = Settings {
             style_css: Some(path),
@@ -538,9 +538,9 @@ mod tests {
         };
         let css = css(&settings);
 
-        let generated = css.find(".auga-card").expect("the generated rules");
+        let generated = css.find(".auga-lens-card").expect("the generated rules");
         let extra = css
-            .find(".auga-osd { padding: 40px; }")
+            .find(".auga-lens-osd { padding: 40px; }")
             .expect("the stylesheet of your own");
 
         assert!(generated < extra, "the user's rules come last:\n{css}");

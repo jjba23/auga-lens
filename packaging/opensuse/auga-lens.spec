@@ -1,5 +1,5 @@
 #
-# spec file for package auga
+# spec file for package auga-lens
 #
 # Copyright (c) 2026 SUSE LLC and contributors
 #
@@ -15,12 +15,12 @@
 # Please submit bugfixes or comments via http://bugs.opensuse.org/
 #
 
-Name:           auga
+Name:           auga-lens
 Version:        0.1.2
 Release:        0
 Summary:        Magnifier, colour picker, key HUD and OSD in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
-URL:            https://github.com/jjba23/auga
+URL:            https://github.com/jjba23/auga-lens
 Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  cargo
 BuildRequires:  gcc
@@ -40,13 +40,13 @@ Recommends:     grim
 Recommends:     pulseaudio-utils
 
 %description
-Auga draws the overlays a desktop reaches for while presenting: a magnifying
+AugaLens draws the overlays a desktop reaches for while presenting: a magnifying
 lens that follows the pointer, a full-screen zoom, a colour picker with a
 magnified pixel grid, a HUD that shows the keys being pressed, and the
 frosted card a volume or brightness change asks for.
 
 Its palette, placement, keys and timings are described in a GNU Guile Scheme
-settings file that auga evaluates itself with libguile.  It belongs to no
+settings file that AugaLens evaluates itself with libguile.  It belongs to no
 shell, bar or desktop environment: the overlays are GTK4 layer-shell surfaces,
 and a compositor without wlr-layer-shell gets plain windows.
 
@@ -61,7 +61,7 @@ and a compositor without wlr-layer-shell gets plain windows.
 # `cargo build' fetches crates.io, which an OBS build cannot reach: vendor the
 # registry (the cargo_vendor service, or cargo vendor plus a .cargo/config.toml
 # source replacement) and add --offline to this command and to %check.
-cargo build --release --locked --bin auga
+cargo build --release --locked --bin auga-lens
 
 %check
 # rpm 4.20 and later extract into a per-package build directory and leave
@@ -80,18 +80,18 @@ cargo test --locked
 [ -d %{name}-%{version} ] && cd %{name}-%{version} || true
 
 # One installer for every recipe: scripts/install.sh stages the binary, the
-# (auga config) settings language, the documents, the logo and the licence.
+# (auga-lens config) settings language, the documents, the logo and the licence.
 scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 
 %files
 %license %{_datadir}/licenses/%{name}/LICENSE
 %{_datadir}/doc/%{name}
-%{_bindir}/auga
+%{_bindir}/auga-lens
 %dir %{_datadir}/guile
 %dir %{_datadir}/guile/site
 %dir %{_datadir}/guile/site/3.0
-%{_datadir}/guile/site/3.0/auga
+%{_datadir}/guile/site/3.0/auga-lens
 
 %changelog
 * Tue Dec 15 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.2
-- auga 0.1.2 brings the frosted glass card: #:material 'glass draws the card with a wash, a lit rim and a brighter border, #:border-width sizes its border, #:shadow? draws a soft drop shadow inside its own surface, and colours are CSS values whose alpha #:opacity multiplies.  The OSD card now sits at bottom-center and the key HUD at bottom-right by default.  scripts/record-demo.scm records assets/auga-demo.gif from the program itself in a live Wayland session, the GIF opens the README, and the README documents the compositor blur rules for the auga-osd and auga-keyhud layer namespaces.
+- AugaLens 0.1.2 brings the frosted glass card: #:material 'glass draws the card with a wash, a lit rim and a brighter border, #:border-width sizes its border, #:shadow? draws a soft drop shadow inside its own surface, and colours are CSS values whose alpha #:opacity multiplies.  The OSD card now sits at bottom-center and the key HUD at bottom-right by default.  scripts/record-demo.scm records assets/auga-lens-demo.gif from the program itself in a live Wayland session, the GIF opens the README, and the README documents the compositor blur rules for the auga-lens-osd and auga-lens-keyhud layer namespaces.

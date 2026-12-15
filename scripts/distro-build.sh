@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# auga -- build the package on each distribution, in a container
+# auga-lens -- build the package on each distribution, in a container
 #
 # SPDX-License-Identifier: MIT
 # Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -27,12 +27,12 @@ out=$root/dist/containers
 # checkout's dist/ directory.
 cache=${DISTRO_BUILD_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/distro-build}
 
-pkg=auga
+pkg=auga-lens
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 msrv=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 
 # The build inputs, in each distribution's own names: the lists that
-# packaging/debian/control, packaging/opensuse/auga.spec and the PKGBUILD
+# packaging/debian/control, packaging/opensuse/auga-lens.spec and the PKGBUILD
 # carry, so a name a recipe gets wrong fails here before it fails a user.
 deps_debian="build-essential debhelper cargo rustc pkg-config libgtk-4-dev libgtk4-layer-shell-dev guile-3.0-dev libwayland-dev libglib2.0-dev"
 deps_fedora="gcc gcc-c++ make pkgconf-pkg-config gtk4-devel gtk4-layer-shell-devel guile30-devel glib2-devel cargo rust rpm-build tar"

@@ -1,9 +1,9 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
-//! The windows auga draws, and where they sit.
+//! The windows AugaLens draws, and where they sit.
 //!
 //! The OSD, the key HUD and the lens are the same kind of thing: an
 //! undecorated window that is a layer surface when the session speaks
@@ -32,9 +32,9 @@ use crate::widget_id;
 #[cfg(feature = "layer-shell")]
 use crate::{Position, SurfaceLayer};
 
-/// One auga surface: an undecorated window whose own fill is left to the theme
+/// One AugaLens surface: an undecorated window whose own fill is left to the theme
 /// rules, with the widget name the generated stylesheet and a compositor's
-/// layer rules both key off (`auga-osd`, `auga-keyhud`, `auga-lens`).
+/// layer rules both key off (`auga-lens-osd`, `auga-lens-keyhud`, `auga-lens-magnifier`).
 pub(crate) fn window(
     application: &gtk::Application,
     name: &str,
@@ -46,7 +46,7 @@ pub(crate) fn window(
         .build();
 
     window.set_widget_name(&widget_id(name));
-    window.add_css_class("auga-surface");
+    window.add_css_class("auga-lens-surface");
     window.set_decorated(false);
 
     window

@@ -1,32 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="auga">
-  <title>auga — the eye you look through</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="auga-lens">
+  <title>auga-lens — the eye you look through</title>
   <defs>
-    <linearGradient id="auga-plate" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="auga-lens-plate" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#232732" />
       <stop offset="100%" stop-color="#181b22" />
     </linearGradient>
-    <radialGradient id="auga-glass" cx="38%" cy="30%" r="75%">
+    <radialGradient id="auga-lens-glass" cx="38%" cy="30%" r="75%">
       <stop offset="0%" stop-color="#b7d0ff" stop-opacity="0.95" />
       <stop offset="45%" stop-color="#7aa2f7" stop-opacity="0.55" />
       <stop offset="100%" stop-color="#3a5a9c" stop-opacity="0.35" />
     </radialGradient>
-    <linearGradient id="auga-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="auga-lens-rim" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#f2f0eb" />
       <stop offset="55%" stop-color="#c9c2b4" />
       <stop offset="100%" stop-color="#7aa2f7" />
     </linearGradient>
   </defs>
 
-  <rect x="8" y="8" width="240" height="240" rx="52" ry="52" fill="url(#auga-plate)" />
+  <rect x="8" y="8" width="240" height="240" rx="52" ry="52" fill="url(#auga-lens-plate)" />
   <rect x="8.8" y="8.8" width="238.4" height="238.4" rx="51.2" ry="51.2" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="1.6" />
 
   <!-- the handle of the glass -->
-  <path d="M158 158 L206 206" stroke="url(#auga-rim)" stroke-width="17" stroke-linecap="round" />
+  <path d="M158 158 L206 206" stroke="url(#auga-lens-rim)" stroke-width="17" stroke-linecap="round" />
   <path d="M162 162 L202 202" stroke="#181b22" stroke-opacity="0.30" stroke-width="5" stroke-linecap="round" />
 
   <!-- the lens -->
-  <circle cx="110" cy="110" r="62" fill="url(#auga-glass)" />
-  <circle cx="110" cy="110" r="62" fill="none" stroke="url(#auga-rim)" stroke-width="11" />
+  <circle cx="110" cy="110" r="62" fill="url(#auga-lens-glass)" />
+  <circle cx="110" cy="110" r="62" fill="none" stroke="url(#auga-lens-rim)" stroke-width="11" />
   <circle cx="110" cy="110" r="41" fill="none" stroke="#f2f0eb" stroke-opacity="0.55" stroke-width="2.5" />
 
   <!-- the iris: an eye inside the lens -->

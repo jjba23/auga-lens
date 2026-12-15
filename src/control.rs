@@ -1,4 +1,4 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -14,7 +14,7 @@
 //! do, and a script can call the same methods with one `gdbus call`.
 //!
 //! The interface is exported beside the application name
-//! (`org.jointhefreeworld.auga`) at `/org/jointhefreeworld/auga/Control`, and
+//! (`org.jointhefreeworld.augalens`) at `/org/jointhefreeworld/augalens/Control`, and
 //! only by a resident daemon: a one-shot card has nothing to control.
 
 use gtk::gio;
@@ -25,13 +25,13 @@ use gtk4 as gtk;
 use crate::osd::{self, Osd};
 
 /// The name the GApplication holds on the session bus.
-pub const BUS_NAME: &str = "org.jointhefreeworld.auga";
+pub const BUS_NAME: &str = "org.jointhefreeworld.augalens";
 /// Where the control object lives.
-pub const PATH: &str = "/org/jointhefreeworld/auga/Control";
-pub const INTERFACE: &str = "org.jointhefreeworld.auga.Control";
+pub const PATH: &str = "/org/jointhefreeworld/augalens/Control";
+pub const INTERFACE: &str = "org.jointhefreeworld.augalens.Control";
 
 const XML: &str = "<node>
-  <interface name='org.jointhefreeworld.auga.Control'>
+  <interface name='org.jointhefreeworld.augalens.Control'>
     <method name='Reload'>
       <arg type='b' name='read' direction='out'/>
     </method>
@@ -64,7 +64,7 @@ pub fn export(control: Control) -> Option<gio::RegistrationId> {
     let connection = match gio::bus_get_sync(gio::BusType::Session, None::<&gio::Cancellable>) {
         Ok(connection) => connection,
         Err(error) => {
-            eprintln!("auga: the control interface needs a session bus: {error}");
+            eprintln!("auga-lens: the control interface needs a session bus: {error}");
 
             return None;
         }
@@ -72,7 +72,7 @@ pub fn export(control: Control) -> Option<gio::RegistrationId> {
     let info = match gio::DBusNodeInfo::for_xml(XML) {
         Ok(info) => info,
         Err(error) => {
-            eprintln!("auga: the control interface did not parse: {error}");
+            eprintln!("auga-lens: the control interface did not parse: {error}");
 
             return None;
         }
@@ -96,7 +96,7 @@ pub fn export(control: Control) -> Option<gio::RegistrationId> {
     match registration {
         Ok(registration) => Some(registration),
         Err(error) => {
-            eprintln!("auga: could not export the control interface: {error}");
+            eprintln!("auga-lens: could not export the control interface: {error}");
 
             None
         }
@@ -137,7 +137,7 @@ fn handle(
         _ => {
             invocation.return_error(
                 gio::DBusError::UnknownMethod,
-                &format!("auga does not implement {method}"),
+                &format!("AugaLens does not implement {method}"),
             );
         }
     }
@@ -146,7 +146,7 @@ fn handle(
 /// Why a control call did not answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CallError {
-    /// Nothing on this bus is a running auga daemon.  A caller with a one-shot
+    /// Nothing on this bus is a running AugaLens daemon.  A caller with a one-shot
     /// verb of its own (a card a keybinding asked for) can still do it itself.
     NotRunning,
     /// A daemon answered, and something else went wrong.
@@ -156,7 +156,7 @@ pub enum CallError {
 impl std::fmt::Display for CallError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotRunning => formatter.write_str("no running auga daemon on this session bus"),
+            Self::NotRunning => formatter.write_str("no running AugaLens daemon on this session bus"),
             Self::Other(message) => formatter.write_str(message),
         }
     }

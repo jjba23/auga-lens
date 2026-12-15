@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# auga -- verify the overlays in a headless wlroots session
+# auga-lens -- verify the overlays in a headless wlroots session
 #
 # SPDX-License-Identifier: MIT
 # Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 #
 #   scripts/headless-check.sh [--no-build] [--keep]
 #
-# Runs auga inside a headless cage session (wlroots' headless backend, so a
+# Runs AugaLens inside a headless cage session (wlroots' headless backend, so a
 # real layer-shell compositor with no GPU) over a flat backdrop with one known
 # colour square in the middle, and reads the pixels back with grim.  What it
 # checks:
@@ -46,8 +46,8 @@ root=$PWD
 # session bus, and a run must never be forwarded to a daemon of the caller's.
 # This comes before the options are read so that they still reach the copy of
 # this script dbus-run-session starts.
-if [[ -z "${AUGA_CHECK_SESSION:-}" ]]; then
-  AUGA_CHECK_SESSION=1 exec dbus-run-session -- "$self" "$@"
+if [[ -z "${AUGA_LENS_CHECK_SESSION:-}" ]]; then
+  AUGA_LENS_CHECK_SESSION=1 exec dbus-run-session -- "$self" "$@"
 fi
 
 keep=0
@@ -82,10 +82,10 @@ for tool in cage grim magick wtype dbus-run-session; do
 done
 
 if [[ $build -eq 1 ]]; then
-  cargo build --locked --bin auga
+  cargo build --locked --bin auga-lens
 fi
 
-binary=$root/target/debug/auga
+binary=$root/target/debug/auga-lens
 [[ -x "$binary" ]] || {
   printf 'headless-check: %s is missing; run without --no-build first\n' "$binary" >&2
   exit 1
@@ -124,7 +124,7 @@ export XDG_CACHE_HOME=$work/cache
 export XDG_DATA_HOME=$work/data
 export GDK_BACKEND=wayland
 export WAYLAND_DISPLAY=wayland-0
-export AUGA_SCHEME_DIR=$root/scheme
+export AUGA_LENS_SCHEME_DIR=$root/scheme
 
 fail() {
   printf 'headless-check: FAIL: %s\n' "$*" >&2
@@ -164,8 +164,8 @@ write_settings() { # FILE INPUT_DEVICES [ACCENT] [KEY_HUD] [OUTPUT] [STYLE_CSS]
   fi
 
   cat >"$file" <<SCHEME
-(use-modules (auga config))
-(auga!
+(use-modules (auga-lens config))
+(auga-lens!
  #:foreground "#ffffff"
  #:background "#123456"
  #:accent "$accent"
@@ -203,10 +203,10 @@ SCHEME
 cat >"$work/copy.sh" <<'SH'
 #!/usr/bin/env bash
 # What #:copy-command runs: the colour arrives on stdin.
-cat >"$AUGA_CHECK_COPY"
+cat >"$AUGA_LENS_CHECK_COPY"
 SH
 chmod +x "$work/copy.sh"
-export AUGA_CHECK_COPY=$work/copied
+export AUGA_LENS_CHECK_COPY=$work/copied
 
 # One `struct input_event` of a 64-bit kernel: 16 bytes of timeval, then the
 # type (EV_KEY is 1), the code and the value (1 pressed, 0 released).
@@ -471,7 +471,7 @@ ok "the key HUD paints the held modifiers in the accent colour"
   fail "the key HUD has no key text"
 ok "the key HUD prints the key names"
 
-grep -q "auga: settings from" "$work/daemon.err" ||
+grep -q "auga-lens: settings from" "$work/daemon.err" ||
   fail "the daemon did not read the settings file"
 grep -q "key HUD listening to 1 input device(s)" "$work/daemon.err" ||
   fail "the daemon did not read the named input device"
@@ -481,10 +481,10 @@ ok "the daemon read its settings and its named input device"
 sed 's/#:key-hud? #t/#:key-hud? #f/' "$settings" >"$work/settings.tmp"
 cat "$work/settings.tmp" >"$settings"
 for i in $(seq 1 25); do
-  [[ "$(grep -c "auga: settings from" "$work/daemon.err")" -ge 2 ]] && break
+  [[ "$(grep -c "auga-lens: settings from" "$work/daemon.err")" -ge 2 ]] && break
   sleep 0.2
 done
-[[ "$(grep -c "auga: settings from" "$work/daemon.err")" -ge 2 ]] ||
+[[ "$(grep -c "auga-lens: settings from" "$work/daemon.err")" -ge 2 ]] ||
   fail "the daemon did not reload on a save"
 grim "$work/daemon-after.png" 2>/dev/null || true
 [[ "$(colour_count "$work/daemon-after.png" 123456)" -eq 0 ]] ||
@@ -504,10 +504,10 @@ ok "the forwarded card has its accent bar"
 sed -e 's/#:accent "#ff00ff"/#:accent "#00ff00"/' "$settings" >"$work/settings.tmp"
 cat "$work/settings.tmp" >"$settings"
 for i in $(seq 1 25); do
-  [[ "$(grep -c "auga: settings from" "$work/daemon.err")" -ge 3 ]] && break
+  [[ "$(grep -c "auga-lens: settings from" "$work/daemon.err")" -ge 3 ]] && break
   sleep 0.2
 done
-[[ "$(grep -c "auga: settings from" "$work/daemon.err")" -ge 3 ]] ||
+[[ "$(grep -c "auga-lens: settings from" "$work/daemon.err")" -ge 3 ]] ||
   fail "the daemon did not reload after the accent changed"
 # Let the card the previous command drew time out first.
 for i in $(seq 1 25); do
@@ -525,7 +525,7 @@ wait_colour "$work/rethemed.png" 123456 20000 "the daemon draws a second card"
 ok "a save re-themes the daemon: the card wears the new accent"
 
 # A save that raises is reported, --reload exits 1, and the daemon stays.
-printf '(use-modules (auga config))\n(auga! #:lens-shape (list\n' >"$work/broken.tmp"
+printf '(use-modules (auga-lens config))\n(auga-lens! #:lens-shape (list\n' >"$work/broken.tmp"
 cat "$work/broken.tmp" >"$settings"
 sleep 0.6
 kill -0 "$daemon_pid" 2>/dev/null || fail "the daemon died on a broken save"
@@ -565,12 +565,12 @@ kill -0 "$daemon_pid" 2>/dev/null || fail "the daemon did not start with a style
 "$binary" --osd volume 30 >/dev/null 2>&1 || fail "the first card could not be asked for"
 wait_colour "$work/style-before.png" 123456 20000 "the card starts in the settings card colour"
 
-printf '.auga-card { background-color: #abcdef; }\n' >"$work/style.css"
+printf '.auga-lens-card { background-color: #abcdef; }\n' >"$work/style.css"
 sleep 0.6
 "$binary" --osd volume 30 >/dev/null 2>&1 || fail "the second card could not be asked for"
 wait_colour "$work/style-after.png" ABCDEF 20000 "a stylesheet created later re-themes the card"
 
-printf '.auga-card { background-color: #fedcba; }\n' >"$work/style.css"
+printf '.auga-lens-card { background-color: #fedcba; }\n' >"$work/style.css"
 sleep 0.6
 "$binary" --osd volume 30 >/dev/null 2>&1 || fail "the third card could not be asked for"
 wait_colour "$work/style-again.png" FEDCBA 20000 "saving the stylesheet re-themes the card again"
@@ -590,15 +590,15 @@ future=$work/future/settings.scm
 daemon_pid=$!
 sleep 0.7
 kill -0 "$daemon_pid" 2>/dev/null || fail "the daemon did not start on a settings file that is not there yet"
-grep -q "auga: settings from" "$work/future.err" ||
+grep -q "auga-lens: settings from" "$work/future.err" ||
   fail "the daemon did not report the defaults it started on"
 
 write_settings "$future" "$work/keys.events" "#ff00ff" "#f"
 for i in $(seq 1 25); do
-  [[ "$(grep -c "auga: settings from" "$work/future.err")" -ge 2 ]] && break
+  [[ "$(grep -c "auga-lens: settings from" "$work/future.err")" -ge 2 ]] && break
   sleep 0.2
 done
-[[ "$(grep -c "auga: settings from" "$work/future.err")" -ge 2 ]] ||
+[[ "$(grep -c "auga-lens: settings from" "$work/future.err")" -ge 2 ]] ||
   fail "a settings file created after the daemon started was not picked up"
 ok "a settings file created after the daemon started is picked up"
 

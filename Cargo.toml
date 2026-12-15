@@ -1,29 +1,29 @@
-# auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+# auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 #
 # SPDX-License-Identifier: MIT
 # Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
 [package]
-name = "auga"
+name = "auga-lens"
 version = "0.1.2"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
 description = "A magnifying lens, colour picker, key HUD and volume/brightness OSD for GTK4 Wayland desktops"
-repository = "https://github.com/jjba23/auga"
-homepage = "https://github.com/jjba23/auga"
-documentation = "https://github.com/jjba23/auga#readme"
+repository = "https://github.com/jjba23/auga-lens"
+homepage = "https://github.com/jjba23/auga-lens"
+documentation = "https://github.com/jjba23/auga-lens#readme"
 readme = "README.org"
 keywords = ["magnifier", "colour-picker", "wayland", "gtk4", "guile"]
 categories = ["command-line-utilities", "gui"]
 publish = false
 
 [lib]
-name = "auga"
+name = "auga_lens"
 path = "src/lib.rs"
 
 [[bin]]
-name = "auga"
+name = "auga-lens"
 path = "src/main.rs"
 
 [features]

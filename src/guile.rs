@@ -1,13 +1,13 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
-//! auga's own Guile runtime.
+//! AugaLens's own Guile runtime.
 //!
-//! auga is configured by a Scheme program, not by another process: this module
+//! AugaLens is configured by a Scheme program, not by another process: this module
 //! starts libguile, evaluates the settings file and reads the alist
-//! `(auga config)` produces.  The boundary has three rules:
+//! `(auga-lens config)` produces.  The boundary has three rules:
 //!
 //! 1. A [`Guile`] handle is created once, on the main thread, and never moved.
 //! 2. Every `SCM` that survives more than one C call is rooted with
@@ -239,10 +239,10 @@ impl Guile {
     }
 
     /// The settings the loaded configuration describes, as the alist
-    /// `(auga config)` builds.  The caller turns it into [`crate::Settings`].
+    /// `(auga-lens config)` builds.  The caller turns it into [`crate::Settings`].
     pub fn settings(&self) -> Result<SchemeValue, GuileError> {
         let value = self.catch(|| {
-            let procedure = sys::public_ref(c"auga config", c"auga-settings");
+            let procedure = sys::public_ref(c"auga-lens config", c"auga-lens-settings");
 
             Ok(sys::call_0(procedure))
         })?;
@@ -251,13 +251,13 @@ impl Guile {
         self.value(value)
     }
 
-    /// Ask `(auga config)` to forget what the last settings file produced.
+    /// Ask `(auga-lens config)` to forget what the last settings file produced.
     ///
     /// The module remembers the settings of the file it last read, so a save
-    /// that removes the `(auga!)` call would otherwise keep a configuration
+    /// that removes the `(auga-lens!)` call would otherwise keep a configuration
     /// that is no longer written down anywhere.  Reading a file starts here.
     pub fn reset_settings(&self) -> Result<(), GuileError> {
-        self.eval("(use-modules (auga config)) (auga-reset!)")
+        self.eval("(use-modules (auga-lens config)) (auga-lens-reset!)")
     }
 
     fn catch(

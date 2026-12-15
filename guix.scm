@@ -1,4 +1,4 @@
-;; auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+;; auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 ;;
 ;; SPDX-License-Identifier: MIT
 ;; Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -17,9 +17,9 @@
 (define %source-dir
   (dirname (current-filename)))
 
-(define-public auga
+(define-public auga-lens
   (package
-    (name "auga")
+    (name "auga-lens")
     (version "0.1.2")
     (source
      (local-file %source-dir
@@ -41,33 +41,33 @@
          (replace 'install
            (lambda* (#:key outputs #:allow-other-keys)
              (let ((out (assoc-ref outputs "out")))
-               (install-file "target/release/auga"
+               (install-file "target/release/auga-lens"
                              (string-append out "/bin"))
                ;; The settings language, where `scheme_paths` looks for it.
-               (copy-recursively "scheme/auga"
+               (copy-recursively "scheme/auga-lens"
                                  (string-append out
-                                                "/share/guile/site/3.0/auga"))
+                                                "/share/guile/site/3.0/auga-lens"))
                (install-file "README.org"
-                             (string-append out "/share/doc/auga"))
+                             (string-append out "/share/doc/auga-lens"))
                (install-file "NEWS.org"
-                             (string-append out "/share/doc/auga"))
-               (install-file "assets/auga.svg"
-                             (string-append out "/share/doc/auga/assets"))
+                             (string-append out "/share/doc/auga-lens"))
+               (install-file "assets/auga-lens.svg"
+                             (string-append out "/share/doc/auga-lens/assets"))
                (install-file "LICENSE"
-                             (string-append out "/share/licenses/auga"))))))))
+                             (string-append out "/share/licenses/auga-lens"))))))))
     (native-inputs (list pkg-config))
     (inputs
      (append
       (cargo-inputs-from-lockfile "Cargo.lock")
       (list gtk gtk4-layer-shell wayland guile-3.0)))
-    (home-page "https://github.com/jjba23/auga")
+    (home-page "https://github.com/jjba23/auga-lens")
     (synopsis "Magnifier, colour picker, key HUD and OSD for GTK4 Wayland desktops")
     (description
-     "Auga draws the overlays a desktop reaches for while presenting: a
+     "AugaLens draws the overlays a desktop reaches for while presenting: a
 magnifying lens that follows the pointer, a full-screen zoom, a colour picker
 with a magnified pixel grid, a HUD that shows the keys being pressed, and the
 the card a brightness or volume change asks for.  It is configured with
 its own Scheme settings, evaluated in-process by libguile.")
     (license license:expat)))
 
-auga
+auga-lens

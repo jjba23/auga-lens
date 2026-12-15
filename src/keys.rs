@@ -1,4 +1,4 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -14,7 +14,7 @@
 //! [`decode_event`]) is tested without a keyboard.
 //!
 //! No device is a failure, not a crash: a session that does not let the user
-//! read its input devices gets the rest of auga, and a line on stderr saying
+//! read its input devices gets the rest of AugaLens, and a line on stderr saying
 //! why the key HUD is off.
 
 use std::fs::File;
@@ -404,7 +404,7 @@ pub fn listen(
         let device = name.clone();
 
         std::thread::Builder::new()
-            .name(format!("auga-keys-{device}"))
+            .name(format!("auga-lens-keys-{device}"))
             .spawn(move || read_device(file, &device, report))
             .map_err(|error| format!("could not start a reader for {name}: {error}"))?;
     }
@@ -423,7 +423,7 @@ fn read_device(mut file: File, name: &str, report: Arc<dyn Fn(KeyEvent) + Send +
             Ok(read) => read,
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(error) => {
-                eprintln!("auga: stopped reading {name}: {error}");
+                eprintln!("auga-lens: stopped reading {name}: {error}");
 
                 break;
             }

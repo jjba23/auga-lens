@@ -1,12 +1,12 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
-//! auga's settings: a Scheme file read by this program.
+//! AugaLens's settings: a Scheme file read by this program.
 //!
-//! libguile evaluates `$XDG_CONFIG_HOME/auga/settings.scm` (or `--config
-//! PATH`), `(auga config)` builds the alist and [`from_alist`] turns it into
+//! libguile evaluates `$XDG_CONFIG_HOME/auga-lens/settings.scm` (or `--config
+//! PATH`), `(auga-lens config)` builds the alist and [`from_alist`] turns it into
 //! the program's own [`Settings`].  A missing settings file is not an error:
 //! a program with nothing configured runs on its defaults.  A file that raises
 //! is reported and the program keeps what it had, exactly as a value the reader
@@ -26,7 +26,7 @@ pub const MAX_LENS_ZOOM: f64 = 32.0;
 pub const MIN_ZOOM_FACTOR: f64 = 1.0;
 pub const MAX_ZOOM_FACTOR: f64 = 32.0;
 
-/// One auga configuration, already normalized to the values the program
+/// One AugaLens configuration, already normalized to the values the program
 /// accepts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
@@ -172,7 +172,7 @@ impl Settings {
     }
 
     /// A `#:style-css` written relative to the settings file is relative to
-    /// the settings file, not to the directory auga was started in.
+    /// the settings file, not to the directory AugaLens was started in.
     pub fn resolve_style_css(&mut self, config: &Path) {
         if let Some(path) = self.style_css.clone()
             && path.is_relative()
@@ -206,7 +206,7 @@ impl Settings {
         let flag = |value: bool| if value { "true" } else { "false" };
 
         format!(
-            "auga {VERSION} settings\n\
+            "auga-lens {VERSION} settings\n\
              config: {config}\n\
              style-css: {style_css}\n\
              foreground: {foreground}\n\
@@ -306,10 +306,10 @@ impl Settings {
 }
 
 // ---------------------------------------------------------------------------
-// Reading the alist `(auga config)` produces
+// Reading the alist `(auga-lens config)` produces
 // ---------------------------------------------------------------------------
 
-/// One `(auga config)` alist as the program's own settings.
+/// One `(auga-lens config)` alist as the program's own settings.
 ///
 /// A key this build does not know is ignored: a settings file is a place to
 /// add a key before the program learns it, not a contract that stops it.  The
@@ -602,7 +602,7 @@ thread_local! {
     static RUNTIME: std::cell::RefCell<Slot> = const { std::cell::RefCell::new(Slot::Unstarted) };
 }
 
-/// Start Guile once, with `(auga config)` on its load path.  Later calls are
+/// Start Guile once, with `(auga-lens config)` on its load path.  Later calls are
 /// no-ops, including the failed one: a runtime that did not start is not worth
 /// starting twice.
 #[cfg(feature = "guile")]
@@ -645,7 +645,7 @@ pub fn load(config: &Path) -> Result<Settings, String> {
         };
 
         // Every read starts from the defaults, so a file that no longer calls
-        // `(auga!)` cannot keep the settings the previous save asked for.
+        // `(auga-lens!)` cannot keep the settings the previous save asked for.
         let _ = guile.reset_settings();
 
         guile
@@ -664,7 +664,7 @@ pub fn load(config: &Path) -> Result<Settings, String> {
             crate::guile::SchemeValue::List(items) if items.is_empty() => Vec::new(),
             other => {
                 return Err(format!(
-                    "(auga-settings) answered {} instead of an alist",
+                    "(auga-lens-settings) answered {} instead of an alist",
                     other.kind()
                 ));
             }
@@ -680,7 +680,7 @@ pub fn load(config: &Path) -> Result<Settings, String> {
 
 /// The settings file the program reads when no path is given.
 pub fn default_config_path() -> PathBuf {
-    config_directory().join("auga/settings.scm")
+    config_directory().join("auga-lens/settings.scm")
 }
 
 /// `$XDG_CONFIG_HOME`, or `~/.config` when it is unset.
@@ -696,7 +696,7 @@ pub fn config_directory() -> PathBuf {
     PathBuf::from(".")
 }
 
-/// The directories `(auga config)` may live in, most specific first.
+/// The directories `(auga-lens config)` may live in, most specific first.
 ///
 /// Only paths the user or the installer chose: a packaged program must not
 /// load whatever happens to sit beside the caller, so the working directory is
@@ -705,7 +705,7 @@ pub fn config_directory() -> PathBuf {
 pub fn scheme_paths() -> Vec<PathBuf> {
     let mut candidates = Vec::new();
 
-    if let Some(directory) = std::env::var_os("AUGA_SCHEME_DIR").filter(|value| !value.is_empty()) {
+    if let Some(directory) = std::env::var_os("AUGA_LENS_SCHEME_DIR").filter(|value| !value.is_empty()) {
         candidates.push(PathBuf::from(directory));
     }
 
@@ -744,7 +744,7 @@ mod tests {
     fn the_default_config_path_is_under_the_config_directory() {
         let path = default_config_path();
 
-        assert!(path.ends_with("auga/settings.scm"));
+        assert!(path.ends_with("auga-lens/settings.scm"));
     }
 
     #[test]
@@ -836,16 +836,16 @@ mod tests {
             ..Settings::default()
         };
 
-        settings.resolve_style_css(Path::new("/home/somebody/.config/auga/settings.scm"));
+        settings.resolve_style_css(Path::new("/home/somebody/.config/auga-lens/settings.scm"));
 
         assert_eq!(
             settings.style_css,
-            Some(PathBuf::from("/home/somebody/.config/auga/style.css"))
+            Some(PathBuf::from("/home/somebody/.config/auga-lens/style.css"))
         );
 
         // An absolute path is left where it points.
         let mut settings = Settings {
-            style_css: Some(PathBuf::from("/etc/auga/style.css")),
+            style_css: Some(PathBuf::from("/etc/auga-lens/style.css")),
             ..Settings::default()
         };
 
@@ -853,7 +853,7 @@ mod tests {
 
         assert_eq!(
             settings.style_css,
-            Some(PathBuf::from("/etc/auga/style.css"))
+            Some(PathBuf::from("/etc/auga-lens/style.css"))
         );
     }
 

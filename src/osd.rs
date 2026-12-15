@@ -1,4 +1,4 @@
-// auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+// auga-lens -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
 //
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
@@ -7,7 +7,7 @@
 //!
 //! A card in a corner: an icon, a level, the name of what moved, and gone after
 //! a second or two.  The daemon watches the backlight and the default sink with
-//! [`crate::levels`] and draws one when either moves; `auga --osd volume 40`
+//! [`crate::levels`] and draws one when either moves; `auga-lens --osd volume 40`
 //! asks for one from a keybinding that changed the level itself, the way a
 //! brightness key's own script would.
 //!
@@ -115,7 +115,7 @@ impl Osd {
     }
 
     /// A card for a word of your own: `Osd::generic("Recording")` is the same
-    /// request as `auga --osd recording 0`.
+    /// request as `auga-lens --osd recording 0`.
     pub fn generic(label: &str) -> Self {
         Self::new(OsdKind::parse(label))
     }
@@ -280,7 +280,7 @@ impl OsdSurface {
     /// Build the window, hidden.  A card is drawn on the monitor, in the layer
     /// and with the margins the settings name.
     pub fn new(application: &gtk::Application, settings: &Settings) -> Self {
-        let window = surface::window(application, "osd", "auga OSD");
+        let window = surface::window(application, "osd", "AugaLens OSD");
         let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let content = gtk::Box::new(gtk::Orientation::Vertical, 7);
         let icon = gtk::CenterBox::new();
@@ -290,32 +290,32 @@ impl OsdSurface {
         let label = gtk::Label::new(None);
         let detail = gtk::Label::new(None);
 
-        card.add_css_class("auga-card");
-        card.add_css_class("auga-osd");
+        card.add_css_class("auga-lens-card");
+        card.add_css_class("auga-lens-osd");
 
         content.set_halign(gtk::Align::Center);
         content.set_valign(gtk::Align::Center);
 
-        icon.add_css_class("auga-osd-icon");
+        icon.add_css_class("auga-lens-osd-icon");
         icon.set_halign(gtk::Align::Center);
         icon.set_valign(gtk::Align::Center);
 
-        value.add_css_class("auga-osd-value");
+        value.add_css_class("auga-lens-osd-value");
         value.set_halign(gtk::Align::Center);
 
-        track.add_css_class("auga-osd-bar");
+        track.add_css_class("auga-lens-osd-bar");
         track.set_hexpand(true);
-        fill.add_css_class("auga-osd-bar-fill");
+        fill.add_css_class("auga-lens-osd-bar-fill");
         fill.set_halign(gtk::Align::Start);
         fill.set_valign(gtk::Align::Fill);
         track.append(&fill);
 
-        label.add_css_class("auga-osd-label");
+        label.add_css_class("auga-lens-osd-label");
         label.set_halign(gtk::Align::Center);
         label.set_ellipsize(gtk::pango::EllipsizeMode::End);
         label.set_max_width_chars(18);
 
-        detail.add_css_class("auga-osd-detail");
+        detail.add_css_class("auga-lens-osd-detail");
         detail.set_halign(gtk::Align::Center);
         detail.set_ellipsize(gtk::pango::EllipsizeMode::End);
         detail.set_max_width_chars(20);
@@ -332,7 +332,7 @@ impl OsdSurface {
         // the soft shadow falls into, and without it the frame is nothing.
         let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
-        frame.add_css_class("auga-frame");
+        frame.add_css_class("auga-lens-frame");
         frame.append(&card);
         window.set_child(Some(&frame));
 
@@ -344,7 +344,7 @@ impl OsdSurface {
             #[cfg(feature = "layer-shell")]
             {
                 window.init_layer_shell();
-                window.set_namespace(Some("auga-osd"));
+                window.set_namespace(Some("auga-lens-osd"));
                 window.set_exclusive_zone(0);
                 // A card is feedback, not a window: it never takes the keyboard
                 // away from what you were doing.
@@ -382,7 +382,7 @@ impl OsdSurface {
         surface.apply_settings(settings);
 
         // A layer surface has to be mapped once before it can be anchored and
-        // mapped again later; every auga surface is presented hidden for
+        // mapped again later; every AugaLens surface is presented hidden for
         // exactly that reason.
         let window = surface.inner.borrow().window.clone();
 
@@ -467,8 +467,8 @@ impl OsdSurface {
 
         // Re-adding the class is what restarts the fade: a held brightness key
         // updates the same card, and only a card that was away fades in.
-        card.remove_css_class("auga-new");
-        card.add_css_class("auga-new");
+        card.remove_css_class("auga-lens-new");
+        card.add_css_class("auga-lens-new");
         window.set_visible(true);
 
         true
@@ -596,7 +596,7 @@ impl OsdSurface {
                         // it before hiding is what keeps the removal a no-op.
                         surface.inner.borrow_mut().source = None;
                         surface.hide();
-                        // A one-shot `auga --osd volume 40` exits when its
+                        // A one-shot `auga-lens --osd volume 40` exits when its
                         // card is gone; the resident daemon's hook does
                         // nothing.
                         crate::idle();
@@ -704,7 +704,7 @@ fn monogram(label: &str, pixel: i32) -> gtk::Label {
         .unwrap_or_else(|| "?".to_owned());
     let label = gtk::Label::new(None);
 
-    label.add_css_class("auga-osd-monogram");
+    label.add_css_class("auga-lens-osd-monogram");
     label.set_markup(&format!(
         "<span size=\"{}\">{}</span>",
         (f64::from(pixel) * 1.1 * 1024.0) as i32,
