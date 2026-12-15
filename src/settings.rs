@@ -705,7 +705,9 @@ pub fn config_directory() -> PathBuf {
 pub fn scheme_paths() -> Vec<PathBuf> {
     let mut candidates = Vec::new();
 
-    if let Some(directory) = std::env::var_os("AUGA_LENS_SCHEME_DIR").filter(|value| !value.is_empty()) {
+    if let Some(directory) =
+        std::env::var_os("AUGA_LENS_SCHEME_DIR").filter(|value| !value.is_empty())
+    {
         candidates.push(PathBuf::from(directory));
     }
 

@@ -193,7 +193,11 @@ pub fn css(settings: &Settings) -> String {
             font_size,
         ],
     );
-    rule(&mut css, ".auga-lens-osd", &["padding: 16px 18px;".to_owned()]);
+    rule(
+        &mut css,
+        ".auga-lens-osd",
+        &["padding: 16px 18px;".to_owned()],
+    );
     rule(
         &mut css,
         ".auga-lens-osd-icon",

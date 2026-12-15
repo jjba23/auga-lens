@@ -275,16 +275,32 @@ fn main() {
             "(auga-lens! #:key-hud-position 'middle)",
             "bottom-center",
         ),
-        ("bad-format.scm", "(auga-lens! #:picker-format 'cmyk)", "hex"),
+        (
+            "bad-format.scm",
+            "(auga-lens! #:picker-format 'cmyk)",
+            "hex",
+        ),
         ("bad-layer.scm", "(auga-lens! #:layer 'below)", "overlay"),
-        ("bad-whole.scm", "(auga-lens! #:lens-size -5)", "whole number"),
+        (
+            "bad-whole.scm",
+            "(auga-lens! #:lens-size -5)",
+            "whole number",
+        ),
         (
             "bad-real.scm",
             "(auga-lens! #:opacity \"half\")",
             "non-negative number",
         ),
-        ("bad-bool.scm", "(auga-lens! #:osd? 'yes)", "expects #t or #f"),
-        ("bad-material.scm", "(auga-lens! #:material 'marble)", "plain"),
+        (
+            "bad-bool.scm",
+            "(auga-lens! #:osd? 'yes)",
+            "expects #t or #f",
+        ),
+        (
+            "bad-material.scm",
+            "(auga-lens! #:material 'marble)",
+            "plain",
+        ),
     ] {
         let broken = write(
             directory.path(),

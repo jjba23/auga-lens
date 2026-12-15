@@ -156,7 +156,9 @@ pub enum CallError {
 impl std::fmt::Display for CallError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotRunning => formatter.write_str("no running AugaLens daemon on this session bus"),
+            Self::NotRunning => {
+                formatter.write_str("no running AugaLens daemon on this session bus")
+            }
             Self::Other(message) => formatter.write_str(message),
         }
     }

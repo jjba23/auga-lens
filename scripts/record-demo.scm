@@ -283,9 +283,9 @@
          (append
           (list "-fill" backdrop-band "-draw" "rectangle 0,0 1919,139"
                 "-fill" "#1a2333" "-draw" "rectangle 360,260 1560,760"
-                "-font" "DejaVu-Sans-Bold" "-pointsize" "250"
+                "-font" "DejaVu-Sans-Bold" "-pointsize" "200"
                 "-fill" "#eef1f8" "-gravity" "center"
-                "-annotate" "+0-30" "AugaLens"
+                "-annotate" "+0-40" "AugaLens"
                 "-font" "DejaVu-Sans" "-pointsize" "40"
                 "-fill" "#aab3c5" "-annotate" "+0+170"
                 "a lens, a zoom, a colour picker, a key HUD and a volume card"

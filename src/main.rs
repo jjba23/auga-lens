@@ -1042,9 +1042,12 @@ mod tests {
 
     #[test]
     fn the_configuration_flags_parse_and_an_unknown_one_does_not() {
-        let options: Options =
-            parse_options(&arguments(&["--config", "/tmp/auga-lens.scm", "--print-config"]))
-                .expect("parse");
+        let options: Options = parse_options(&arguments(&[
+            "--config",
+            "/tmp/auga-lens.scm",
+            "--print-config",
+        ]))
+        .expect("parse");
 
         assert_eq!(
             options.config.as_deref(),

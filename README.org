@@ -2,8 +2,6 @@
 #+subtitle: A lens, a zoom, a colour picker, a key HUD and the volume card — in one program
 #+options: toc:2 num:nil
 
-[[file:assets/auga-lens.svg]]
-
 *One program with the overlays a desktop reaches for while presenting.*  AugaLens
 draws a magnifying lens that follows the pointer, a full-screen zoom, a colour
 picker with a magnified pixel grid, a HUD that shows the keys being pressed and
@@ -196,6 +194,8 @@ which compositor you use.  It needs a display and nothing else.
   resident daemon that stays out of the way.
 - *No shell, no bar, no session manager.*  Nothing about AugaLens assumes a
   particular compositor, panel or desktop environment.
+
+[[file:assets/auga-lens.svg]]
 
 * How AugaLens compares to the tools it replaces
 

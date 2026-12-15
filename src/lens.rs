@@ -571,7 +571,9 @@ impl State {
             copied = copy_with(command, &text);
 
             if !copied {
-                eprintln!("auga-lens: could not run the copy command '{command}'; using the clipboard");
+                eprintln!(
+                    "auga-lens: could not run the copy command '{command}'; using the clipboard"
+                );
             }
         }
 
