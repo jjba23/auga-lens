@@ -1,0 +1,69 @@
+# auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+#
+# SPDX-License-Identifier: MIT
+# Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
+
+# Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+pkgname=auga
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Magnifier, colour picker, key HUD and OSD in Rust, GTK4 and GNU Guile Scheme"
+arch=('x86_64' 'aarch64')
+url="https://github.com/jjba23/auga"
+license=('MIT')
+
+depends=(
+  'glib2'
+  'gtk4'
+  'gtk4-layer-shell'
+  'guile'
+  'hicolor-icon-theme'
+  'wayland'
+)
+
+makedepends=(
+  'cargo'
+  'pkgconf'
+  'rust'
+)
+
+# The lens, the zoom and the picker take one capture with grim, and the volume
+# card asks pactl (or wpctl) where the sink is.  auga runs without them and
+# says what is missing.
+optdepends=(
+  'grim: screen capture for the lens, the zoom and the colour picker'
+  'libpulse: pactl, for the volume OSD'
+  'wireplumber: wpctl, for the volume OSD without pactl'
+)
+
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# GitHub's tag archive is immutable and is what makepkg downloads.  It has no
+# entry for a version that has not been tagged yet: run `updpkgsums' here and
+# commit the result once the tag exists.
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # `cargo build' fetches crates.io.  A hermetic build vendors the registry
+  # first (cargo vendor, plus a .cargo/config.toml source replacement) and adds
+  # --offline here.
+  cargo build --locked --release --bin auga
+}
+
+check() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # The settings language, the palette and the key names are tested without a
+  # display and without a compositor.
+  cargo test --locked
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # One installer for every recipe: scripts/install.sh stages the binary, the
+  # (auga config) settings language, the README, the NEWS, the logo and the
+  # licence.
+  scripts/install.sh --prefix /usr --destdir "$pkgdir" --no-build
+}

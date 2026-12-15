@@ -1,0 +1,59 @@
+# auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+#
+# SPDX-License-Identifier: MIT
+# Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
+
+[package]
+name = "auga"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT"
+description = "A magnifying lens, colour picker, key HUD and volume/brightness OSD for GTK4 Wayland desktops"
+repository = "https://github.com/jjba23/auga"
+homepage = "https://github.com/jjba23/auga"
+documentation = "https://github.com/jjba23/auga#readme"
+readme = "README.org"
+keywords = ["magnifier", "colour-picker", "wayland", "gtk4", "guile"]
+categories = ["command-line-utilities", "gui"]
+publish = false
+
+[lib]
+name = "auga"
+path = "src/lib.rs"
+
+[[bin]]
+name = "auga"
+path = "src/main.rs"
+
+[features]
+# Everything a normal build has.  Turn one off for a smaller or more portable
+# binary: `--no-default-features --features guile` builds without layer shell
+# (plain windows), and `--no-default-features --features layer-shell` builds
+# without libguile (the built-in defaults, no Scheme file).
+default = ["guile", "layer-shell"]
+guile = ["dep:pkg-config"]
+layer-shell = ["dep:gtk4-layer-shell"]
+
+[dependencies]
+gtk4 = { version = "0.11.5", features = ["v4_18"] }
+gtk4-layer-shell = { version = "0.8.1", optional = true }
+# The C types the libguile boundary and the kernel's input events are read
+# with.
+libc = "0.2"
+
+[build-dependencies]
+# Finds guile-3.0.pc, and only for a build that has the settings language.
+pkg-config = { version = "0.3", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+# Guile is global and thread-affine, so this test binary has its own main
+# instead of libtest's worker threads.  It is the one test that needs the
+# settings language to be built in.
+[[test]]
+name = "config"
+path = "tests/config.rs"
+harness = false
+required-features = ["guile"]

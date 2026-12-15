@@ -1,0 +1,105 @@
+#+title: Changelog and News 📰
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+options: toc:nil
+
+All notable changes to auga. Changes are listed per release (tag), and within
+each release under what was added, changed or verified.
+
+This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioning]].
+
+* Unreleased
+
+Nothing yet. This is where the next release's entries will go.
+
+* v0.1.0 (2026-12-15)
+
+The first release.  auga is one program with four faces — a lens, a zoom, a
+colour picker and the two cards a session draws on its own (the key HUD and the
+volume/brightness OSD) — all on GTK4 layer-shell surfaces and configured by a
+GNU Guile Scheme settings file it evaluates itself.
+
+** Added
+
+- *The lens* (`auga --lens`).  A circle (or square, `#:lens-shape`) around the
+  pointer that magnifies what is under it: the pointer drags it, the wheel
+  changes how much it magnifies (`#:lens-zoom`), `#:lens-size` is its diameter,
+  `#:lens-border` its rim, `#:lens-dim` how far the rest of the output is
+  darkened, `#:lens-crosshair?` the crosshair through its middle.  A colour chip
+  under the lens reads the colour under the pointer as hex, rgb or hsl, and `c`
+  copies it.
+- *The full-screen zoom* (`auga --zoom [FACTOR]`).  The whole output magnified
+  around the pointer — the pointer pans, the wheel zooms, `#:zoom-factor`,
+  `#:zoom-min`, `#:zoom-max` and `#:zoom-step` say how far and how fast.
+- *The colour picker* (`auga --pick`).  The lens again at `#:picker-zoom`, with
+  the captured pixels drawn as a grid (`#:picker-grid?`, `g` toggles it) and the
+  pixel being read boxed in the accent colour.  A click, Enter or `c` copies the
+  colour in `#:picker-format` (`'hex`, `'rgb` or `'hsl`) and prints it; the
+  picker closes, so a keybinding is one command.  With `#:copy-command` the
+  text goes to that program's stdin instead of the GDK clipboard.
+- *The key HUD* (`auga --key-hud`, or the bare `auga` daemon).  Reads the key
+  events from `/dev/input/event*` and shows the keys being pressed as pills:
+  the held modifiers once each in reading order (Ctrl, Alt, Shift, Super), then
+  the other held keys in the order they went down.  A tap lingers for
+  `#:key-hud-timeout` after the last release so a key struck between two frames
+  is still seen; `#:key-hud-position`, `#:key-hud-size` and `#:key-hud?`
+  configure it.  No input device is readable?  The rest of auga still runs and
+  a line on stderr says why the HUD is off.
+- *The volume and brightness OSD*.  The macOS-style card: an icon, a level, the
+  name, and gone after `#:osd-timeout`.  The daemon watches the backlight in
+  `/sys/class/backlight` and the default sink through `pactl subscribe` /
+  `pactl get-sink-volume` (or `wpctl` on a WirePlumber session), and draws one
+  whenever either moves — whoever moved it.  `auga --osd volume 40`,
+  `auga --osd brightness 70`, `auga --osd microphone mute` and any word at all
+  show one on demand, for a keybinding that changed the level itself.
+  `#:osd-position`, `#:osd-size`, `#:osd-timeout`, `#:osd?`,
+  `#:watch-brightness?` and `#:watch-volume?` configure it.
+- *The capture the three interactive modes draw from*.  One `grim` run when the
+  overlay opens (`grim -o CONNECTOR -` for `#:output`, `grim -` otherwise),
+  decoded by gdk-pixbuf; `#:capture-command` names another program that writes
+  a PNG to stdout.  `r` takes a fresh capture while the overlay is up.
+- *The settings language*: `(auga config)` with `(auga! ...)`, `auga-settings`,
+  `auga-reset!`, `auga-defaults`, `auga-expand` and the name lists
+  `auga-positions`, `auga-shapes`, `auga-formats` and `auga-layers`.  A name
+  may be a symbol or a string in any case; a name that is wrong is reported
+  with the names that would have worked; a key the language does not know is
+  ignored; `#f` turns a boolean off and names no file or output.  The file is
+  watched: a save re-themes the running surfaces, and a broken save is reported
+  while the previous settings stay in force.
+- *The command line*: `--lens`, `--zoom [FACTOR]`, `--pick`, `--key-hud`,
+  `--osd KIND [LEVEL] [DETAIL]`, `--reload`, `--quit`, `--config PATH`,
+  `--print-config`, `--style-css FILE`, `--help`, `--version`.  A running
+  daemon is a single-instance GApplication, so every other invocation is
+  forwarded to it; a one-shot invocation (`--osd`, `--lens`, `--pick`, ...)
+  exits when its surface is gone.
+- *Packaging for six distributions*: `guix.scm` and `default.nix` beside
+  `packaging/` (debhelper, PKGBUILD, xbps-src template, RPM spec), all staging
+  the tree `scripts/install.sh` produces, and `scripts/distro-build.sh` to build
+  each recipe in its own container.  Two Cargo features (`guile`,
+  `layer-shell`) let a build drop libguile or gtk4-layer-shell.
+
+** Verified
+
+- `cargo fmt --all --check`, `cargo clippy --all-targets --offline -- -D
+  warnings` and `cargo test --offline` on this tree: 36 library tests, 4
+  command-line tests and the harness-less `config` test (a complete settings
+  file read key by key through libguile, the defaults compared to
+  `Settings::default()`, symbols and strings accepted in any case, bounds
+  clamped, eleven wrong values refused with their messages, a raising file and
+  a missing file, and `--print-config` run headless for all three).
+- The feature matrix: default, `--no-default-features`,
+  `--no-default-features --features guile` and `--no-default-features
+  --features layer-shell` all pass clippy with warnings fatal.
+- `auga --version` and `auga --print-config` run with no display and no
+  compositor.
+
+** Not verified
+
+- a live Wayland session: this release was built and tested in a machine with
+  no compositor, so the layer-surface placement, the pointer and keyboard
+  interaction of the lens, the zoom and the picker, the evdev key HUD and the
+  brightness/volume watchers were not exercised against a real session.  Their
+  pure halves — the keycode table, the HUD state, the colour formats, the
+  capture decoding and pixel sampling, the `pactl`/`wpctl` and sysfs parsers,
+  the settings and the generated stylesheet — are covered by the tests above.
+- a package build through Guix, Nix or the four distribution recipes.

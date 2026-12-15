@@ -1,0 +1,36 @@
+Source: auga
+Section: x11
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo,
+               rustc,
+               pkg-config,
+               libgtk-4-dev,
+               libgtk4-layer-shell-dev,
+               guile-3.0-dev,
+               libwayland-dev,
+               libglib2.0-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/jjba23/auga
+Rules-Requires-Root: no
+
+Package: auga
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, guile-3.0
+# The lens, the zoom and the picker take one capture with grim; the volume
+# card asks pactl (or wpctl) where the sink is.  None of them is required to
+# run: auga starts and says what is missing.
+Recommends: grim, pulseaudio-utils | wireplumber
+Suggests: hicolor-icon-theme, libnotify-bin
+Description: magnifier, colour picker, key HUD and OSD for Wayland desktops
+ Auga draws the overlays a desktop reaches for while presenting: a magnifying
+ lens that follows the pointer, a full-screen zoom, a colour picker with a
+ magnified pixel grid, a HUD that shows the keys being pressed, and the
+ macOS-style card a volume or brightness change asks for.
+ .
+ Its palette, placement, keys and timings are described in a GNU Guile Scheme
+ settings file that auga evaluates itself with libguile.  It is one program
+ with no dependency on a shell, a bar or a desktop environment: the overlays
+ are GTK4 layer-shell surfaces, and a compositor without wlr-layer-shell gets
+ plain windows.

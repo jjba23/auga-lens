@@ -1,0 +1,770 @@
+#+title: Auga
+#+subtitle: A lens, a zoom, a colour picker, a key HUD and the volume card — in one program
+#+options: toc:2 num:nil
+
+[[file:assets/auga.svg]]
+
+*One program with the overlays a desktop reaches for while presenting.*  Auga
+draws a magnifying lens that follows the pointer, a full-screen zoom, a colour
+picker with a magnified pixel grid, a HUD that shows the keys being pressed and
+the macOS-style card a volume or brightness change asks for — all on GTK4
+layer-shell surfaces, configured by a GNU Guile Scheme settings file it
+evaluates inside its own process.
+
+[[./badges/license-mit.svg]] [[./badges/version-0.1.0.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18.svg]] [[./badges/guile-3.0.svg]]
+[[./badges/platform-linux-wayland.svg]]
+
+#+begin_quote
+You are about to show a screen full of small text.  You press a key:
+`auga --lens` puts a magnifying glass on the pointer, `auga --zoom 3` zooms the
+whole output around it, `auga --pick` copies the colour under the cursor as
+`#ffd166`, and while you talk, the keys you press appear as pills at the bottom
+of the screen — `Ctrl Shift Q` — for the audience in the back row.  Then the
+volume moves, and a card says so in the corner, like it does on a Mac.  That
+is the whole program in five seconds.
+#+end_quote
+
+Named for *auga*, the Old Norse and Icelandic word for an eye — the same word
+as the German *Auge*.  A program that looks closely at a screen, picks the
+colours out of it, and shows you what your own hands are doing has exactly one
+job: it is the eye you look through.
+
+* What is auga, in five seconds?
+
+Auga is a *standalone set of presentation overlays for Linux desktops*, written
+in Rust with GTK 4.  It is one program that draws its own windows on Wayland
+layer surfaces and answers the questions a presenter or a tinkerer asks: /what
+does this say up close?/, /what colour is that?/, /what did I just press?/,
+/where is the volume?/
+
+If any of these is you, auga is built for you:
+
+- *You present, record or stream.*  A magnifier, a zoom, a clean colour picker
+  and a key HUD are the four things every presenter's toolkit asks for, and
+  they are usually four programs with four configuration files.
+- *You run a compositor, not a desktop environment.*  Sway, Hyprland, niri,
+  river, Wayfire, labwc.  A wlr-layer-shell compositor gives auga its layer
+  surfaces, keyboard and pointer; without layer shell auga falls back to plain
+  windows.
+- *You like configuring a program in a real language.*  One Scheme file, read
+  by libguile *inside auga*, applied while the program runs.  No ini dialect,
+  no external interpreter, no restart.
+- *You want a program that stays small.*  Rust, GTK 4, Guile.  That is the
+  whole dependency list, and two Cargo features let you build without either of
+  the last two.
+
+It is not a shell module, not a plugin, not a bar widget, and it does not care
+which compositor you use.  It needs a display and nothing else.
+
+* Features
+
+** The lens — `auga --lens`
+
+- *A magnifying glass that follows the pointer.*  A circle (or a square,
+  `#:lens-shape`) around the pointer magnifies what is under it, drawn from one
+  capture of the output taken when the lens opens.  The pointer drags it; the
+  wheel changes how much it magnifies.
+- *Its size, rim and surroundings are settings of their own*: `#:lens-size` is
+  the diameter in pixels, `#:lens-zoom` how much it magnifies, `#:lens-border`
+  the width of the rim in the accent colour, `#:lens-dim` how far the output
+  outside the lens is darkened, and `#:lens-crosshair?` whether a crosshair
+  crosses its middle.
+- *A colour chip under the lens* shows the colour under the pointer — hex, rgb
+  or hsl, whichever `#:picker-format` names — with a swatch beside it.  `c` or
+  a click copies it.
+- *`Escape` or `q` closes it*, and a one-shot `auga --lens` exits when the
+  overlay is gone.
+
+** The zoom — `auga --zoom [FACTOR]`
+
+- *The whole output magnified around the pointer.*  The pointer pans, the wheel
+  zooms, `+` and `-` step.  `FACTOR` on the command line is 1 to 32; without
+  one the settings decide (`#:zoom-factor`, `#:zoom-min`, `#:zoom-max`).
+- *`#:zoom-step` is how much one wheel notch or key press moves the factor*,
+  and whatever the zoom uncovers at an edge is painted in `#:background` rather
+  than whatever was in the frame buffer.
+
+** The colour picker — `auga --pick`
+
+- *The lens again, at the picker's own zoom* (`#:picker-zoom`, 12× by default),
+  with the captured pixels drawn as a grid (`#:picker-grid?`, `g` toggles it)
+  and the pixel being read boxed in the accent colour.
+- *A click, Enter or `c` copies the colour* in `#:picker-format` (`'hex`,
+  `'rgb` or `'hsl`) — to the GDK clipboard, or to the stdin of the program
+  `#:copy-command` names — and prints it on stdout, so a keybinding is one
+  command and a script can read the answer.  In the picker, copying also
+  closes the overlay.
+- *One captured pixel at a time.*  The arrows nudge the pointer a whole
+  captured pixel, which is precision a mouse does not have.
+
+** The key HUD — `auga --key-hud`, or the bare `auga` daemon
+
+- *The keys you press, as pills where the audience can read them.*  The held
+  modifiers are shown once each, in the order a person reads them (Ctrl, Alt,
+  Shift, Super), then every other held key in the order it went down:
+  `Ctrl Shift Q`.
+- *A tap lingers* for `#:key-hud-timeout` after the last release, so a key
+  struck between two frames is still seen.
+- *It reads `/dev/input/event*` directly*, because Wayland gives an ordinary
+  client no way to see a key that was not typed into its own window.  No device
+  readable is not a crash: the rest of auga runs, and a line on stderr says why
+  the key HUD is off.
+- *Its corner, its type size and whether it exists* are `#:key-hud-position`,
+  `#:key-hud-size` and `#:key-hud?`.
+- *It never takes the keyboard*: the HUD is a layer surface with keyboard
+  interactivity off, so you keep typing into whatever you were typing into.
+
+** The volume and brightness OSD
+
+- *The card macOS draws, for the keys you press.*  An icon, a level, the name
+  of what moved, and gone after `#:osd-timeout` — a rounded card in
+  `#:osd-position` at `#:osd-size`.
+- *Watched, not asked for.*  The resident daemon watches the backlight in
+  `/sys/class/backlight` (four small reads a second) and the default sink
+  through `pactl subscribe` and `pactl get-sink-volume` — or `wpctl get-volume`
+  on a WirePlumber session without `pactl` — and draws a card whenever either
+  moves, whoever moved it: the key, a slider or a script.  The value a session
+  starts with is noted, not drawn, so starting the daemon flashes nothing.
+- *Or asked for directly*, by a keybinding that changed the level itself:
+
+  #+begin_src sh
+  auga --osd volume 40
+  auga --osd brightness 70
+  auga --osd microphone mute
+  auga --osd volume 70 AirPods     # a line under the name
+  auga --osd recording 0           # any word at all: a card with a monogram
+  #+end_src
+
+- *`#:osd?` turns the whole thing off*, and `#:watch-brightness?` and
+  `#:watch-volume?` turn either watcher off on its own.
+
+** The capture the interactive modes draw from
+
+- *One `grim` run when the overlay opens* — `grim -o CONNECTOR -` when
+  `#:output` names a connector, `grim -` otherwise — decoded by gdk-pixbuf and
+  drawn by Cairo.
+- *A session without grim names its own program* with `#:capture-command`: any
+  command that writes a PNG to stdout works.
+- *`r` takes a fresh capture* while the overlay is up, for a screen that moved
+  under the frozen frame.
+- *A capture that fails says which program failed and why* and exits 1 rather
+  than opening a window that shows nothing.
+
+** The configuration
+
+- *Scheme, evaluated in-process.*  `(use-modules (auga config))` and one
+  `(auga! ...)` call describe the palette, the placement, the lens, the zoom,
+  the picker, the key HUD and the OSD.
+- *Live reload.*  The settings file *and* the stylesheet it names are watched;
+  saving either re-themes a running daemon.  A broken save is reported and the
+  previous settings stay in force.
+- *A stylesheet of your own* (`#:style-css`), appended to the generated one,
+  with a documented set of CSS classes to hook into.
+- *A headless check.*  `auga --print-config` needs no display and no
+  compositor, so a script or a bug report can show exactly what the program
+  resolved.
+
+** The plumbing
+
+- *Single instance.*  The process is a =GApplication=: a later `auga --pick` is
+  forwarded to the running daemon, so there is one key HUD, one OSD and one
+  owner of the keyboard reader.
+- *One-shot verbs exit when their surface is gone.*  `auga --osd volume 40`
+  and `auga --pick` draw their card or overlay and leave; a bare `auga` is the
+  resident daemon that stays out of the way.
+- *No shell, no bar, no session manager.*  Nothing about auga assumes a
+  particular compositor, panel or desktop environment.
+
+* How auga compares to the tools it replaces
+
+Every face of auga has a program that does that one thing, several of them
+excellent.  auga's answer is one program, one settings file and one process —
+and the honest table of what that trades away:
+
+| Capability                    | auga                                             | hyprpicker           | wshowkeys / showmethekey     | gromit-mpx            |
+|-------------------------------+--------------------------------------------------+----------------------+------------------------------+-----------------------|
+| Compositor                    | wlr-layer-shell (Sway, Hyprland, niri, river, …) | Hyprland only        | wlroots layer shell          | Wayland and X11       |
+| Magnifying lens               | yes, circle or square, adjustable                | no                   | no                           | no                    |
+| Full-screen zoom              | yes, around the pointer                          | no                   | no                           | no                    |
+| Colour picker                 | yes, with a magnified pixel grid                 | yes, no grid         | no                           | no                    |
+| Copies the colour              | clipboard or `#:copy-command`, printed too       | clipboard            | no                           | no                    |
+| Key HUD                       | yes, modifiers in reading order, fading          | no                   | yes, with their own layouts  | no                    |
+| Volume/brightness OSD         | yes, watched and on demand                       | no                   | no                           | no                    |
+| Configuration language        | Scheme, evaluated in-process                     | flags and hyprctl    | flags and a config          | ini                   |
+| Extra dependency to manage    | none (grim for the capture)                      | none (in-process)     | none                         | none                  |
+| Annotate the screen           | no                                               | no                   | no                           | yes                   |
+
+What auga deliberately does differently:
+
+- *The capture is a program the session already has.*  `wlr-screencopy` is a
+  Wayland protocol; the program a wlroots session already runs for it is
+  `grim`.  auga runs it once per overlay instead of carrying a Wayland client
+  stack of its own, and `#:capture-command` is there for a session that uses
+  something else.
+- *The volume is the sound server's program too.*  auga carries no audio or
+  PipeWire library: `pactl` answers when PulseAudio or PipeWire-pulse is there,
+  `wpctl` answers on a WirePlumber session, and a machine with neither gets a
+  silent OSD and no crash.
+- *The key HUD reads the kernel's own events.*  There is one way an ordinary
+  Wayland client sees every key, and it is `/dev/input/event*`; auga reads it
+  and says so on stderr when it may not.
+- *One palette, one settings language.*  A colour named once reaches the OSD
+  card, the key pills, the lens rim and the picker chip.
+
+* Requirements
+
+| Requirement            | Why                                   | Notes                                       |
+|------------------------+---------------------------------------+---------------------------------------------|
+| Linux                  | GTK 4, layer shell and evdev          | Wayland or X11; layer shell needs Wayland   |
+| Rust 1.92 or newer     | auga is Rust (edition 2024)           | =rustup= or your distribution's rustc       |
+| GTK 4.18 or newer      | Every surface auga draws              | Development headers, found by pkg-config    |
+| gtk4-layer-shell       | Anchored cards and the full-screen overlay | =v0.8= or newer; =--no-default-features --features guile= without it |
+| GNU Guile 3.0          | The settings language                 | =guile-3.0.pc=; =--no-default-features --features layer-shell= without it |
+| pkg-config             | Finds GTK, layer shell and Guile      | Build time only                             |
+| =grim=                 | The capture the lens, zoom and picker draw from | Or any program `#:capture-command` names; not needed for the key HUD or the OSD |
+| =pactl= or =wpctl=     | The volume the OSD follows            | Either one; not needed for brightness       |
+| Readable input devices | The key HUD                           | =/dev/input/event*=, usually the =input= group |
+| =wlr-layer-shell=      | Anchors, layers and monitors          | Without it auga falls back to plain windows |
+
+Nothing in that table is a service manager: no systemd, no elogind, no session
+manager, no shell.  Package names differ by distribution; look for the
+development packages of =gtk4=, =gtk4-layer-shell= and =guile= (3.0).  For
+example:
+
+#+begin_src sh
+# Arch
+sudo pacman -S --needed rust gtk4 gtk4-layer-shell guile pkgconf grim
+
+# Debian / Ubuntu
+sudo apt install build-essential pkg-config cargo libgtk-4-dev \
+     libgtk4-layer-shell-dev guile-3.0-dev libwayland-dev grim
+
+# Fedora
+sudo dnf install cargo gtk4-devel gtk4-layer-shell-devel guile30-devel \
+     pkgconf-pkg-config grim
+
+# Void Linux
+sudo xbps-install gtk4-devel gtk4-layer-shell-devel guile-devel wayland-devel \
+     rust pkg-config grim
+#+end_src
+
+* Installation
+
+** From source
+
+#+begin_src sh
+git clone https://github.com/jjba23/auga.git
+cd auga
+cargo build --release
+#+end_src
+
+The binary lands in =target/release/auga=.  A debug build (=cargo build=) also
+finds the Scheme module in the checkout's =scheme/= directory, so hacking needs
+no install step at all.
+
+To install by hand — the binary and its language module travel together:
+
+#+begin_src sh
+install -Dm755 target/release/auga ~/.local/bin/auga
+install -d ~/.local/share/guile/site/3.0
+cp -R scheme/auga ~/.local/share/guile/site/3.0/auga
+#+end_src
+
+With the binary in =~/.local/bin=, auga finds the module at
+=~/.local/share/guile/site/3.0/auga= through its own prefix, with no
+environment variable needed.  If you keep the two elsewhere, point
+=AUGA_SCHEME_DIR= at the directory that *contains* =auga/=.
+
+** With the installer
+
+=scripts/install.sh= builds the program and stages it with the settings
+language, the README, the NEWS, the logo and the licence — the same tree the
+package recipes install:
+
+#+begin_src sh
+scripts/install.sh --prefix ~/.local         # build (release) and install
+sudo scripts/install.sh --prefix /usr/local  # system-wide
+scripts/install.sh --prefix=/usr --destdir=/tmp/stage --no-build
+#+end_src
+
+| Flag             | What it does                                                |
+|------------------+-------------------------------------------------------------|
+| =--prefix DIR=   | install under =DIR= (default: =/usr/local=)                  |
+| =--destdir DIR=  | stage under =DIR=, as the Debian and Void recipes do         |
+| =--binary PATH=  | install this =auga= instead of building one                  |
+| =--no-build=     | install the =target/release/auga= that is already built      |
+
+** Guix
+
+The checkout builds itself with Guix, against the pinned channel set in
+=channels.scm= (the package wants Rust 1.92):
+
+#+begin_src sh
+guix time-machine --channels=channels.scm -- build -f guix.scm
+#+end_src
+
+** Nix
+
+#+begin_src sh
+nix-build -E 'with import <nixpkgs> {}; callPackage ./default.nix {}'
+#+end_src
+
+The Nix package installs the binary to =bin/auga=, the language to
+=share/guile/site/3.0/auga=, the documents to =share/doc/auga= and the logo
+beside them.  =meta.mainProgram= is set, so the built package runs as =auga=
+without a wrapper.
+
+** Debian and Ubuntu
+
+=packaging/debian= is a debhelper source package over the same tree.  dpkg
+expects its rules in =./debian=, so the build links that directory into the root
+for as long as it takes:
+
+#+begin_src sh
+sudo apt install build-essential cargo rustc pkg-config libgtk-4-dev \
+                 libgtk4-layer-shell-dev guile-3.0-dev libwayland-dev
+
+ln -s packaging/debian debian
+dpkg-buildpackage -b -uc -us       # -> ../auga_0.1.0-1_amd64.deb
+rm debian
+
+sudo apt install ../auga_0.1.0-1_amd64.deb
+#+end_src
+
+The package recommends =grim=, because a lens without a capture has nothing to
+magnify, and =pulseaudio-utils | wireplumber= for the volume OSD.  As with any
+Rust package here, two build-time caveats apply: the crate needs Rust 1.92
+(edition 2024), and =cargo build= wants the crates.io registry, which a
+hermetic builder reaches only after =cargo vendor= and a =.cargo/config.toml=
+source replacement (then add =--offline= to the cargo commands in
+=packaging/debian/rules=).
+
+** Void Linux
+
+=packaging/voidlinux/template= is the =xbps-src= recipe.  Void has no systemd,
+and auga does not want one.
+
+#+begin_src sh
+cp packaging/voidlinux/template ~/void-packages/srcpkgs/auga/template
+cd ~/void-packages
+xgensum -i auga             # writes the checksum of the release tarball
+./xbps-src pkg auga
+xi -f auga                  # as root
+#+end_src
+
+** Arch Linux
+
+=packaging/arch/PKGBUILD= builds the same tree with the same installer.  Copy it
+to a scratch directory first: =makepkg= writes =src/=, =pkg/= and the package
+beside the PKGBUILD.
+
+#+begin_src sh
+mkdir -p /tmp/auga-arch && cp packaging/arch/PKGBUILD /tmp/auga-arch/
+cd /tmp/auga-arch
+updpkgsums          # fills the checksum of the release tarball
+makepkg -si         # build, then install with pacman
+#+end_src
+
+** openSUSE and Fedora (an RPM)
+
+=packaging/opensuse/auga.spec= is a plain RPM spec, with the rpmlint filters and
+the OBS =_service= beside it.  Locally, =rpmbuild= wants the archive in its own
+source directory:
+
+#+begin_src sh
+topdir=$(mktemp -d)
+mkdir -p "$topdir/SOURCES"
+git archive --format=tar.gz --prefix=auga-0.1.0/ \
+    -o "$topdir/SOURCES/auga-0.1.0.tar.gz" HEAD
+rpmbuild -bb --define "_topdir $topdir" packaging/opensuse/auga.spec
+#+end_src
+
+On the [[https://build.opensuse.org][Open Build Service]] the =_service= does
+that step from the =trunk= tag, so nothing has to be packed by hand.  The spec
+is portable to Fedora — the build requirements are all =pkgconfig(...)= names —
+with the Fedora spellings of the same libraries.
+
+As everywhere else here, an OBS build has no network: a build that would fetch
+crates.io vendors the registry first (the =cargo_vendor= service) and adds
+=--offline=.
+
+** Testing the packages on each distribution
+
+=scripts/distro-build.sh= builds every recipe in its own distribution, in a
+container, and installs the result the way that distribution installs one:
+
+#+begin_src sh
+scripts/distro-build.sh --list                 # debian ubuntu fedora opensuse arch void
+scripts/distro-build.sh                        # all six, one after another
+scripts/distro-build.sh --distro arch --distro debian
+#+end_src
+
+It needs =podman= or =docker= and nothing else: the toolchain, the build inputs
+and the runtime libraries are installed inside the image, and the installed
+=auga= answers its headless checks — =--version= and =--print-config= — with no
+display and no compositor.
+
+** Verify the installation
+
+#+begin_src sh
+auga --version
+auga --print-config    # the resolved defaults; no display needed
+#+end_src
+
+* Quick start
+
+#+begin_src sh
+# 1. Build it (see above if this is your first build).
+cargo build --release
+
+# 2. Start the resident daemon: the key HUD and the volume/brightness watcher.
+target/release/auga &
+
+# 3. Ask it for a lens, a zoom or a colour.
+target/release/auga --lens
+target/release/auga --zoom 3
+target/release/auga --pick
+#+end_src
+
+Because the program is a single instance, those commands talk to the process
+that is already running; they never start a second key HUD.  Bind them to keys
+in your compositor.  For example:
+
+#+begin_src conf
+# Sway
+exec auga
+bindsym $mod+Shift+l exec auga --lens
+bindsym $mod+Shift+z exec auga --zoom
+bindsym $mod+Shift+p exec auga --pick
+
+# Hyprland
+exec-once = auga
+bind = SUPER SHIFT, L, exec, auga --lens
+bind = SUPER SHIFT, Z, exec, auga --zoom
+bind = SUPER SHIFT, P, exec, auga --pick
+
+# niri
+spawn-at-startup "auga"
+bind Mod+Shift+L { spawn "auga" "--lens"; }
+bind Mod+Shift+Z { spawn "auga" "--zoom"; }
+bind Mod+Shift+P { spawn "auga" "--pick"; }
+#+end_src
+
+A keybinding that changes the volume itself asks for its own card, and one
+that shows a key you pressed during a meeting shows a card of its own word:
+
+#+begin_src sh
+auga --osd volume 40
+auga --osd brightness 70
+auga --osd microphone mute
+#+end_src
+
+Two things people ask about first, both a line in the settings file:
+
+#+begin_src scheme
+;; a lens the size of a saucer, magnifying four times
+(auga! #:lens-size 320 #:lens-zoom 4)
+
+;; and the colour the picker copies, as rgb instead of hex
+(auga! #:picker-format 'rgb)
+#+end_src
+
+** While the lens, the zoom or the picker is open
+
+| Key                   | Does                                                    |
+|-----------------------+---------------------------------------------------------|
+| =Escape=, =q=         | close the overlay                                       |
+| =+=, =-=, the wheel   | change the magnification                                |
+| =c=, =Enter=, a click | copy the colour under the pointer (and print it)        |
+| =r=                   | take a fresh capture                                    |
+| =g=                   | turn the picker's pixel grid on or off (picker only)    |
+| the arrows            | nudge the pointer one captured pixel at a time          |
+
+* Command line
+
+#+begin_src text
+auga -- a magnifier, colour picker, key HUD and OSD for Wayland desktops
+
+Usage: auga [OPTIONS]
+
+  --lens               Open the magnifying lens; it follows the pointer
+  --zoom [FACTOR]      Open the full-screen zoom around the pointer
+                       (FACTOR is 1 to 32; the settings decide when omitted)
+  --pick               Open the colour picker: a magnified pixel grid, copied
+                       on click or Enter
+  --key-hud            Start the key HUD, which shows the keys you press
+  --osd KIND [LEVEL] [DETAIL]
+                       Show a volume/brightness card now.  KIND is volume,
+                       brightness, microphone, backlight or any word; LEVEL is
+                       0-100, mute or unmute; DETAIL is a line under the name
+  --reload             Re-read the settings file in the running daemon
+  --quit               Stop the daemon that is already running
+
+  --config PATH        Read this Scheme settings file
+                       (default: $XDG_CONFIG_HOME/auga/settings.scm)
+  --print-config       Print the resolved settings and exit; no display needed
+  --style-css FILE     Read extra stylesheet from FILE; beats the configured one
+  -h, --help           Show this help
+  -V, --version        Show the version
+#+end_src
+
+| Flag             | What it does                                  | Notes                                    |
+|------------------+-----------------------------------------------+------------------------------------------|
+| =--lens=         | Open the lens                                 | Forwarded to a running daemon            |
+| =--zoom [FACTOR]= | Open the full-screen zoom                    | =FACTOR= is 1 to 32                      |
+| =--pick=         | Open the colour picker                        | Copies on click or Enter, then closes    |
+| =--key-hud=      | Start the key HUD (and the resident daemon)   | Reads =/dev/input/event*=                 |
+| =--osd KIND=      | Show a card now                               | =volume=, =brightness=, =microphone=, =backlight= or any word |
+| =--osd KIND LEVEL= | The level: =0=–=100=, =mute= or =unmute=    | =auga --osd volume 40=                   |
+| =--osd KIND LEVEL DETAIL= | The level and a line under the name    | =auga --osd volume 40 AirPods=           |
+| =--reload=       | Re-read the settings file in the daemon       | The file watch does this on a save too   |
+| =--quit=         | Stop the running daemon                       |                                          |
+| =--config PATH=  | Read this settings file                       | Also switches a running daemon to it     |
+| =--print-config= | Print the resolved settings and exit          | No display, no compositor, no GTK        |
+| =--style-css FILE= | Append this stylesheet                      | Beats =#:style-css= in the file          |
+| =-h=, =--help=   | The help text above                           |                                          |
+| =-V=, =--version= | =auga 0.1.0=                                  |                                          |
+
+Exit codes: =0= on success; =1= when a one-shot verb could not do what it was
+asked (the OSD is off in this session, the capture failed, the settings could
+not be read by the daemon); =2= on a usage error, and for =--print-config= when
+the settings file raises — the reason goes to stderr and nothing is printed, so
+a script can tell the two apart.
+
+The application ID is =org.jointhefreeworld.auga=, and the layer surfaces use
+the namespaces =auga-osd= (the volume and brightness card), =auga-keyhud= (the
+key HUD), =auga-lens=, =auga-zoom= and =auga-picker= — handy for compositor
+window and layer rules:
+
+#+begin_src conf
+# Hyprland: blur the OSD card and the key HUD
+layerrule = blur, auga-osd
+layerrule = blur, auga-keyhud
+#+end_src
+
+* Configuration
+
+Auga reads one Scheme file.  The default is
+=$XDG_CONFIG_HOME/auga/settings.scm= (=~/.config/auga/settings.scm= when
+=XDG_CONFIG_HOME= is unset), and =--config PATH= names another:
+
+#+begin_src sh
+auga --config ~/src/dots/auga/settings.scm
+#+end_src
+
+The file imports the language and says what the overlays should look like:
+
+#+begin_src scheme
+(use-modules (auga config))
+
+(auga!
+ #:style-css "style.css"
+ #:foreground "#ebdbb2"
+ #:background "#1d2021"
+ #:accent "#83a598"
+ #:border-color "rgba(235, 219, 178, 0.2)"
+ #:radius 18
+ #:opacity 0.94
+ #:font "Iosevka"
+ #:font-size "10pt"
+ #:layer 'overlay
+ #:output "eDP-1"
+ #:margin 12
+ #:top-margin 12
+ ;; the lens
+ #:lens-size 220
+ #:lens-zoom 2.5
+ #:lens-shape 'circle
+ #:lens-border 3
+ #:lens-dim 0.35
+ #:lens-crosshair? #t
+ ;; the full-screen zoom
+ #:zoom-factor 2
+ #:zoom-min 1.25
+ #:zoom-max 8
+ #:zoom-step 0.5
+ ;; the colour picker
+ #:picker-zoom 12
+ #:picker-grid? #t
+ #:picker-format 'hex
+ ;; the key HUD
+ #:key-hud? #t
+ #:key-hud-position 'bottom-center
+ #:key-hud-size 28
+ #:key-hud-timeout 1600
+ ;; the volume and brightness card
+ #:osd? #t
+ #:osd-position 'top-right
+ #:osd-size 240
+ #:osd-timeout 1400
+ #:watch-brightness? #t
+ #:watch-volume? #t
+ ;; programs a session may name
+ #:capture-command #f
+ #:copy-command #f)
+#+end_src
+
+That is the whole vocabulary.  Every key is optional, and a file that says
+nothing (=;; nothing yet=) is exactly today's defaults.
+
+** Settings reference
+
+| Key                  | Default         | Meaning                                                                      |
+|----------------------+-----------------+------------------------------------------------------------------------------|
+| =#:style-css=        | unset           | Stylesheet appended to the generated one; a relative path is beside the file |
+| =#:foreground=       | ="#f2f0eb"=     | Text colour of every surface                                                 |
+| =#:background=       | ="#181b22"=     | Colour of the cards, and what the zoom paints behind its edges               |
+| =#:accent=           | ="#7aa2f7"=     | Rim of the lens, fill of the level bar, colour of the modifier pills         |
+| =#:border-color=     | unset           | Card border; =rgba(255, 255, 255, 0.12)= when unset                          |
+| =#:radius=           | =16=            | Corner radius in pixels; clamped to =0=–=64=                                  |
+| =#:opacity=          | =0.94=          | =0=–=1=, folded into the card colour                                          |
+| =#:font=             | unset           | Font family                                                                  |
+| =#:font-size=        | unset           | Font size, e.g. ="10pt"=                                                      |
+| =#:layer=            | ='overlay=      | Layer-shell layer: ='overlay=, ='top=, ='bottom= or ='background=             |
+| =#:output=           | unset           | Connector name to draw and capture (="eDP-1"=); unset follows the compositor  |
+| =#:margin=           | =12=            | Gap between a card and the edge of the output, clamped to =0=–=200=           |
+| =#:top-margin=       | =12=            | Extra gap a top-anchored card keeps for a bar                                 |
+| =#:lens-size=        | =220=           | Diameter (or side) of the lens in pixels, clamped to =120=–=1600=              |
+| =#:lens-zoom=        | =2.5=           | How much the lens magnifies, clamped to =1.25=–=32=                           |
+| =#:lens-shape=       | ='circle=       | The outline of the lens: ='circle= or ='square=                               |
+| =#:lens-border=      | =3=             | Width of the rim in pixels, clamped to =0=–=24=                               |
+| =#:lens-dim=         | =0.35=          | How far everything outside the lens is darkened, =0=–=0.9=                    |
+| =#:lens-crosshair?=  | =#t=            | Draw a crosshair through the middle of the lens                               |
+| =#:zoom-factor=      | =2=             | The full-screen zoom's starting factor, clamped to =zoom-min=–=zoom-max=      |
+| =#:zoom-min=         | =1.25=          | How far the zoom may be widened, clamped to =1=–=32=                          |
+| =#:zoom-max=         | =8=             | How far the zoom may be narrowed in, clamped to =1=–=32=                      |
+| =#:zoom-step=        | =0.5=           | How much one wheel notch or key press moves the zoom, clamped to =0.05=–=4=   |
+| =#:picker-zoom=      | =12=            | The picker's magnification, clamped to =2=–=64=                               |
+| =#:picker-grid?=     | =#t=            | Draw the grid of captured pixels in the picker                                |
+| =#:picker-format=    | ='hex=          | What the clipboard gets: ='hex=, ='rgb= or ='hsl=                             |
+| =#:key-hud?=         | =#t=            | Draw the key HUD                                                              |
+| =#:key-hud-position= | ='bottom-center= | Where the key HUD sits: the six positions =#:osd-position= takes              |
+| =#:key-hud-size=     | =28=            | Type size of the key pills in pixels, clamped to =10=–=96=                    |
+| =#:key-hud-timeout=  | =1600=          | Milliseconds a tap lingers after the last release, clamped to =200=–=10000=  |
+| =#:osd?=             | =#t=            | Draw the volume and brightness card                                           |
+| =#:osd-position=     | ='top-right=    | Where the card sits: =top-right=, =top-left=, =top-center=, =bottom-right=, =bottom-left=, =bottom-center= |
+| =#:osd-size=         | =240=           | Width of the card in pixels, clamped to =120=–=640=                           |
+| =#:osd-timeout=      | =1400=          | Milliseconds a card stays on screen, clamped to =200=–=10000=                 |
+| =#:watch-brightness?= | =#t=           | Follow the backlight in =/sys/class/backlight=                                |
+| =#:watch-volume?=    | =#t=            | Follow the default sink through =pactl= or =wpctl=                            |
+| =#:capture-command=  | unset           | A program that writes a PNG to stdout; unset runs =grim=                      |
+| =#:copy-command=     | unset           | A program that receives the picked colour on stdin; unset uses the clipboard   |
+
+The language is forgiving on purpose:
+
+- *A key this build does not know is ignored*, so a newer configuration still
+  loads in an older auga.
+- *`#f` is a value like any other*: it turns a boolean off (=#:osd? #f=) and
+  names no file or output (=#:output #f=, =#:style-css #f=).
+- *A name may be a symbol or a string, in any case*: ='circle= and ="Circle"=
+  are one shape; ='top-right= and ="top-right"= are one corner.
+- *A value that cannot be used* — a name the program does not know, text where a
+  number belongs, a negative number — raises when the file is read, naming the
+  key, the value and the names that would have worked.  A typo costs you a
+  clear error, not a setting that silently became the default.
+- *A file that raises is reported*, =--print-config= exits 2 without printing
+  anything, and a running daemon keeps the settings it already had.
+
+** Helpers and name lists
+
+Because a settings file is Scheme and not a format, it can call the language:
+
+#+begin_src scheme
+(use-modules (auga config))
+
+(auga! #:style-css (auga-expand "~/auga/style.css")
+       #:lens-shape (car (auga-shapes)))
+#+end_src
+
+| Procedure            | Answers                                                          |
+|----------------------+------------------------------------------------------------------|
+| =(auga-expand PATH)= | The path with a leading =~= expanded to =$HOME=                   |
+| =(auga-defaults)=    | The alist of every default this program uses, key by key          |
+| =(auga-positions)=   | =top-left top-right top-center bottom-left bottom-right bottom-center= |
+| =(auga-shapes)=      | =circle square=                                                   |
+| =(auga-formats)=     | =hex rgb hsl=                                                     |
+| =(auga-layers)=      | =background bottom top overlay=                                   |
+| =(auga-settings)=    | What the reader asks for: the alist the file built                |
+| =(auga-reset!)=      | Forget what the last file said; the reader calls it before a read |
+
+** A stylesheet of your own
+
+The generated stylesheet is a starting point.  These are the classes to hook
+into, and the layer namespaces to match in a compositor's window rules:
+
+| Class / namespace | What it is                                              |
+|-------------------+---------------------------------------------------------|
+| =auga-surface=    | Every auga window; its own fill is transparent           |
+| =auga-card=       | The shared card material: background, border, radius     |
+| =auga-osd=        | The volume/brightness card (`auga-osd` layer namespace)  |
+| =auga-osd-icon=, =auga-osd-monogram= | The icon, or the letter a generic card shows  |
+| =auga-osd-value=  | The level, as =40%= or =Muted=                           |
+| =auga-osd-bar=, =auga-osd-bar-fill= | The level bar and its filled part          |
+| =auga-osd-label=, =auga-osd-detail= | The name and the detail line                |
+| =auga-keyhud=     | The key HUD (`auga-keyhud` layer namespace)              |
+| =auga-key=        | One key pill                                             |
+| =auga-key-mod=    | A modifier pill (painted in the accent colour)           |
+| =auga-new=        | The class that restarts the fade-in animation            |
+| =auga-lens=, =auga-zoom=, =auga-picker= | The interactive overlays' layer namespaces  |
+
+#+begin_src css
+/* ~/.config/auga/style.css, named by #:style-css */
+.auga-key { border-radius: 999px; }
+.auga-osd { padding: 22px 20px; }
+#+end_src
+
+** Live reload
+
+The settings file *and* the stylesheet it names are watched.  Saving either
+re-themes a running daemon: the palette, the radius, the font, the card size,
+its corner and its timeout are re-applied, and a card that is on screen is
+repainted at the new size.  Turning =#:osd?= or =#:key-hud?= or either watcher
+off on a save takes effect at once.  A save that raises is reported once and the
+previous settings stay in force.
+
+* Troubleshooting
+
+| Symptom                                              | What it is                                                        |
+|------------------------------------------------------+-------------------------------------------------------------------|
+| =no capture program found: 'grim' is not installed= | Install =grim=, or name a program with =#:capture-command=         |
+| ='grim' could not capture the screen: ...=           | Usually a session without wlr-screencopy, or =#:output= names a connector that is not there |
+| A lens over the wrong monitor                        | Set =#:output "eDP-1"= (or your connector) so the capture and the surface are the same screen |
+| =no input device is readable= on stderr              | Add your user to the =input= group (=usermod -aG input $USER=, then log out and in) |
+| The key HUD shows nothing without that line          | =#:key-hud? #f= in the settings file, or the daemon is not running |
+| No volume card when the volume moves                 | Install =pactl= (=pulseaudio-utils=) or =wpctl= (=wireplumber=); the brightness card needs neither |
+| No brightness card                                   | The machine has no =/sys/class/backlight= device this user may read |
+| A card is in the wrong corner                        | =#:osd-position=, =#:key-hud-position=, and =#:margin= / =#:top-margin= for a bar |
+| A card is under the bar                              | Keep =#:layer 'overlay=, or raise =#:top-margin=                   |
+| The lens, zoom or picker is all black                | The capture was of another output, or =#:output= names one that is gone |
+| =--print-config= prints nothing and exits 2           | The settings file raised; the reason is on stderr                  |
+| A save is not picked up                              | The daemon watches the file it was started with: =auga --reload= or =auga --config PATH= |
+| The picker copies a colour but the clipboard is empty | The Wayland clipboard needs the program to stay alive; with =#:copy-command "wl-copy"= the copy outlives the picker |
+
+* Contributing
+
+A Rust checkout keeps the same tasks as every repository of this project, in
+=maak.scm=:
+
+#+begin_src sh
+maak build          # cargo build --locked
+maak test           # cargo test --locked
+maak lint           # cargo clippy --all-targets --locked -- -D warnings
+maak fmt            # cargo fmt --all
+maak check          # fmt --check, lint and test — the release gate
+maak version        # the version this checkout would be released as
+maak version-check  # do the files that name the version agree?
+maak sync-version   # write the version source's version into its copies
+maak release [X.Y.Z] [NOTES]
+#+end_src
+
+Two Cargo features are worth checking both ways:
+
+#+begin_src sh
+cargo build --no-default-features --features guile        # no layer shell
+cargo build --no-default-features --features layer-shell  # no Guile
+#+end_src
+
+* Licence
+
+MIT.  See [[file:LICENSE][LICENSE]].  The artwork in =assets/= and the badges in
+=badges/= are MIT as well, with the rest of the project.
