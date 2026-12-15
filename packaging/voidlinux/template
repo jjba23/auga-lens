@@ -13,7 +13,7 @@
 # `./xbps-src pkg auga`.  The checksum below is GitHub's immutable tag archive
 # for the version above, which is what `xgensum -i auga` reads.
 pkgname=auga
-version=0.1.0
+version=0.1.1
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"

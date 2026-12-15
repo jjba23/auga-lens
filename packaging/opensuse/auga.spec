@@ -16,7 +16,7 @@
 #
 
 Name:           auga
-Version:        0.1.0
+Version:        0.1.1
 Release:        0
 Summary:        Magnifier, colour picker, key HUD and OSD in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -93,3 +93,14 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/auga
 
 %changelog
+* Tue Dec 15 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.1
+- auga 0.1.1 makes the overlays follow the screens they are on: the lens, the
+  zoom and the picker capture and draw on one resolved monitor (the #:output
+  connector when it is connected, the display's first monitor otherwise) and
+  take a fresh capture when a resolution or scale changes; every card is placed
+  again and remapped when monitors connect, go or change, so it lands in the
+  corner of the new output.  The settings file and its stylesheet are watched by
+  path even before they exist, the stylesheet is re-applied on every save, and
+  the key reader starts and retires with #:key-hud?.  README.org is proper Org
+  (org-lint clean, HTML export checked) with a section on monitors, resolution
+  and scale, and no comparison with another operating system anywhere.
