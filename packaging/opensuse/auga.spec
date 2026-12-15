@@ -93,3 +93,13 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/auga
 
 %changelog
+* Tue Dec 15 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.0
+- auga 0.1.0 is the first release: a magnifying lens and a full-screen zoom that
+  follow the pointer, a colour picker with a magnified pixel grid, a key HUD read
+  straight from /dev/input (or #:input-devices), and the macOS-style volume and
+  brightness card, all on GTK4 layer-shell surfaces and configured by a GNU Guile
+  Scheme settings file evaluated in-process with libguile.  The lens, the zoom
+  and the picker draw from one grim capture, and --reload, --osd and --quit ask
+  the running daemon over org.jointhefreeworld.auga.Control and exit with its
+  answer.  Packaging for six distributions and a headless pixel check
+  (scripts/headless-check.sh) travel with it.
