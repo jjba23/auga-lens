@@ -20,7 +20,7 @@
 (define-public auga
   (package
     (name "auga")
-    (version "0.1.1")
+    (version "0.1.2")
     (source
      (local-file %source-dir
                  #:recursive? #t

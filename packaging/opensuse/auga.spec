@@ -16,7 +16,7 @@
 #
 
 Name:           auga
-Version:        0.1.1
+Version:        0.1.2
 Release:        0
 Summary:        Magnifier, colour picker, key HUD and OSD in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -93,3 +93,5 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/auga
 
 %changelog
+* Tue Dec 15 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.2
+- auga 0.1.2 brings the frosted glass card: #:material 'glass draws the card with a wash, a lit rim and a brighter border, #:border-width sizes its border, #:shadow? draws a soft drop shadow inside its own surface, and colours are CSS values whose alpha #:opacity multiplies.  The OSD card now sits at bottom-center and the key HUD at bottom-right by default.  scripts/record-demo.scm records assets/auga-demo.gif from the program itself in a live Wayland session, the GIF opens the README, and the README documents the compositor blur rules for the auga-osd and auga-keyhud layer namespaces.
