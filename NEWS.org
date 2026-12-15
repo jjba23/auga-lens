@@ -10,7 +10,34 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 * Unreleased
 
-Nothing yet. This is where the next release's entries will go.
+** Changed
+
+- *The project is now AugaLens.*  The repository, the binary, the crate and
+  every user-facing name move from =auga= to =auga-lens= / =AugaLens=, and the
+  GitHub repository is =jjba23/auga-lens=.
+
+  =auga-lens= is the command (=--version= prints =auga-lens= and the version);
+  the settings language is =(auga-lens config)= with =(auga-lens! ...)= and the
+  helpers =auga-lens-defaults=, =auga-lens-expand=, =auga-lens-positions=,
+  =auga-lens-shapes=, =auga-lens-formats=, =auga-lens-layers=,
+  =auga-lens-materials=, =auga-lens-settings= and =auga-lens-reset!=, living
+  at =scheme/auga-lens/= and found through =AUGA_LENS_SCHEME_DIR= when set.
+  The settings file is =$XDG_CONFIG_HOME/auga-lens/settings.scm=.
+
+  The GTK application id and the D-Bus control interface are
+  =org.jointhefreeworld.augalens= (=/org/jointhefreeworld/augalens/Control=).
+  The layer namespaces and the stylesheet classes carry the =auga-lens-=
+  prefix — =auga-lens-osd=, =auga-lens-keyhud=, =auga-lens-magnifier=,
+  =auga-lens-zoom=, =auga-lens-picker=, =auga-lens-surface=,
+  =auga-lens-frame=, =auga-lens-card=, =auga-lens-key=, =auga-lens-new= and
+  the rest.  The assets are =assets/auga-lens.svg= and
+  =assets/auga-lens-demo.gif=, the demo GIF was recorded again with the new
+  name and logo, and the README, NEWS, packaging recipes, Nix and Guix files
+  and scripts follow the rename.
+
+  There is no compatibility layer for the old names: a keybinding, a settings
+  file, a stylesheet or a compositor rule written for =auga= needs updating.
+  The settings keys (=#:radius=, =#:material=, ...) themselves did not change.
 
 * v0.1.2 (2026-12-15)
 
