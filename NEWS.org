@@ -10,7 +10,12 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 * Unreleased
 
-Nothing yet. This is where the next release's entries will go.
+** Fixed
+
+- `scripts/headless-check.sh` takes the headless compositor's whole process
+  group down when a run ends or fails: cage does not let go of its child on
+  SIGTERM, so a failed run could leave the compositor and its backdrop player
+  behind.  No program code changed.
 
 * v0.1.0 (2026-12-15)
 

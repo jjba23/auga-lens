@@ -100,7 +100,11 @@ cleanup() {
     kill "$daemon_pid" 2>/dev/null || true
   fi
   if [[ -n "$cage_pid" ]]; then
-    kill "$cage_pid" 2>/dev/null || true
+    # cage does not let go of its child on SIGTERM, and its child sleeps: take
+    # the whole process group down, and insist.
+    kill -TERM -- "-$cage_pid" 2>/dev/null || kill -TERM "$cage_pid" 2>/dev/null || true
+    sleep 0.2
+    kill -KILL -- "-$cage_pid" 2>/dev/null || kill -KILL "$cage_pid" 2>/dev/null || true
   fi
   if [[ $keep -eq 1 ]]; then
     printf 'headless-check: kept %s\n' "$work"
@@ -211,10 +215,21 @@ write_settings "$settings" "$work/keys.events"
 
 # ---- The compositor ---------------------------------------------------------
 
-WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+# The compositor runs in a session of its own (where setsid is there to make
+# one) so that its whole group -- cage, the shell it starts and the backdrop
+# player -- can be taken down together when the run ends.
+cage_command=(
+  env WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
   cage -- sh -c 'mpv --really-quiet --no-config --fs --loop=inf --no-audio \
     --no-osc --no-input-default-bindings --no-border "$1" >"$2/mpv.log" 2>&1 &
-    sleep 600' sh "$work/backdrop.png" "$work" >"$work/cage.log" 2>&1 &
+    sleep 600' sh "$work/backdrop.png" "$work"
+)
+
+if command -v setsid >/dev/null 2>&1; then
+  setsid "${cage_command[@]}" >"$work/cage.log" 2>&1 &
+else
+  "${cage_command[@]}" >"$work/cage.log" 2>&1 &
+fi
 cage_pid=$!
 
 pixel() { # FILE X Y
