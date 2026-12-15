@@ -154,6 +154,41 @@ impl ColourFormat {
     }
 }
 
+/// What a card is made of.
+///
+/// `Plain` is one flat translucent colour.  `Glass` is the frosted card a
+/// desktop draws: the same translucent base with a layered wash, a specular
+/// line across the top and an inner rim, which is as far as a GTK surface can
+/// go on its own — a real blur of what is behind it is a compositor's rule
+/// (the README has the rules for niri, Hyprland and KWin).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Material {
+    #[default]
+    Plain,
+    Glass,
+}
+
+impl Material {
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "plain" | "flat" | "solid" => Some(Self::Plain),
+            "glass" | "frosted" | "frost" | "glassmorphism" => Some(Self::Glass),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Plain => "plain",
+            Self::Glass => "glass",
+        }
+    }
+
+    pub fn is_glass(self) -> bool {
+        matches!(self, Self::Glass)
+    }
+}
+
 /// Which layer-shell layer a surface asks for.  A lens over a fullscreen slide
 /// is `overlay`; a card that should stay under a bar is `top` or `bottom`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -262,7 +297,7 @@ pub(crate) fn idle() {
 
 #[cfg(test)]
 mod tests {
-    use super::{ColourFormat, LensShape, Position, SurfaceLayer};
+    use super::{ColourFormat, LensShape, Material, Position, SurfaceLayer};
 
     #[test]
     fn a_position_reads_from_a_symbol_or_a_string() {
@@ -319,6 +354,13 @@ mod tests {
             assert_eq!(expected.name(), text);
         }
 
+        for (text, expected) in [("plain", Material::Plain), ("glass", Material::Glass)] {
+            assert_eq!(Material::parse(text), Some(expected));
+            assert_eq!(expected.name(), text);
+        }
+
+        assert_eq!(Material::parse("frosted"), Some(Material::Glass));
+        assert_eq!(Material::parse("marble"), None);
         assert_eq!(ColourFormat::parse("cmyk"), None);
         assert_eq!(SurfaceLayer::parse("below"), None);
     }

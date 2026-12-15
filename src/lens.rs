@@ -824,8 +824,8 @@ impl State {
         };
 
         let text = colour.format(self.settings.picker_format);
-        let chip_width = 200.0;
-        let chip_height = 42.0;
+        let chip_width = 240.0;
+        let chip_height = 48.0;
         let x = (centre.0 - chip_width / 2.0).clamp(8.0, (width - chip_width - 8.0).max(8.0));
         let mut y = centre.1 + radius + 18.0;
 
@@ -835,23 +835,52 @@ impl State {
 
         y = y.clamp(8.0, (height - chip_height - 8.0).max(8.0));
 
-        let background =
-            Colour::parse(&self.settings.background).unwrap_or(Colour::new(24, 27, 34));
+        // The chip wears the card's material: the background colour and its
+        // alpha multiplied by the opacity, the radius, the border width and
+        // - for glass - the specular line along its top edge.
+        let (background, background_alpha) =
+            Colour::parse_css(&self.settings.background).unwrap_or((Colour::new(24, 27, 34), 1.0));
+        let chip_radius = f64::from(self.settings.radius.clamp(0, 24));
+        let border_width = f64::from(self.settings.border_width.clamp(0, 8));
+        let glass = self.settings.material.is_glass();
+        let (border, border_alpha) = match self.settings.border_color.as_deref() {
+            Some(text) => Colour::parse_css(text).unwrap_or((Colour::WHITE, 0.16)),
+            None if glass => (Colour::WHITE, 0.26),
+            None => (Colour::WHITE, 0.16),
+        };
 
-        rounded_rectangle(cr, x, y, chip_width, chip_height, 10.0);
+        rounded_rectangle(cr, x, y, chip_width, chip_height, chip_radius);
         cr.set_source_rgba(
             f64::from(background.red) / 255.0,
             f64::from(background.green) / 255.0,
             f64::from(background.blue) / 255.0,
-            self.settings.opacity.clamp(0.0, 1.0),
+            (background_alpha * self.settings.opacity).clamp(0.0, 1.0),
         );
         cr.fill_preserve().ok();
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.16);
-        cr.set_line_width(1.0);
-        cr.stroke().ok();
+
+        if border_width > 0.0 {
+            cr.set_source_rgba(
+                f64::from(border.red) / 255.0,
+                f64::from(border.green) / 255.0,
+                f64::from(border.blue) / 255.0,
+                border_alpha,
+            );
+            cr.set_line_width(border_width);
+            cr.stroke().ok();
+        } else {
+            cr.new_path();
+        }
+
+        if glass {
+            cr.move_to(x + chip_radius, y + 1.5);
+            cr.line_to(x + chip_width - chip_radius, y + 1.5);
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.35);
+            cr.set_line_width(1.0);
+            cr.stroke().ok();
+        }
 
         // The swatch.
-        rounded_rectangle(cr, x + 10.0, y + 9.0, 24.0, 24.0, 6.0);
+        rounded_rectangle(cr, x + 12.0, y + 11.0, 26.0, 26.0, 6.0);
         cr.set_source_rgba(
             f64::from(colour.red) / 255.0,
             f64::from(colour.green) / 255.0,
@@ -861,21 +890,22 @@ impl State {
         cr.fill().ok();
 
         // The colour, written.
-        let foreground = Colour::parse(&self.settings.foreground).unwrap_or(Colour::WHITE);
+        let (foreground, foreground_alpha) =
+            Colour::parse_css(&self.settings.foreground).unwrap_or((Colour::WHITE, 1.0));
 
         cr.set_source_rgba(
             f64::from(foreground.red) / 255.0,
             f64::from(foreground.green) / 255.0,
             f64::from(foreground.blue) / 255.0,
-            1.0,
+            foreground_alpha.clamp(0.0, 1.0),
         );
         cr.select_font_face(
             "monospace",
             cairo::FontSlant::Normal,
             cairo::FontWeight::Bold,
         );
-        cr.set_font_size(15.0);
-        cr.move_to(x + 44.0, y + 27.0);
+        cr.set_font_size(16.0);
+        cr.move_to(x + 50.0, y + 31.0);
         cr.show_text(&text).ok();
     }
 }

@@ -327,7 +327,14 @@ impl OsdSurface {
         content.append(&label);
         content.append(&detail);
         card.append(&content);
-        window.set_child(Some(&card));
+
+        // The card sits in a frame: with `#:shadow?` the frame is the room
+        // the soft shadow falls into, and without it the frame is nothing.
+        let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
+
+        frame.add_css_class("auga-frame");
+        frame.append(&card);
+        window.set_child(Some(&frame));
 
         let layered = crate::layer_shell_available();
 

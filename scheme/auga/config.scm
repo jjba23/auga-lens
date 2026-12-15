@@ -11,10 +11,12 @@
 ;;   (use-modules (auga config))
 ;;
 ;;   (auga!
-;;    #:lens-size 260
-;;    #:lens-zoom 3
-;;    #:key-hud-position 'bottom-center
-;;    #:osd-position 'top-right)
+;;    #:material 'glass
+;;    #:radius 22
+;;    #:opacity 0.86
+;;    #:shadow? #t
+;;    #:key-hud-position 'bottom-right
+;;    #:osd-position 'bottom-center)
 ;;
 ;; A keyword the file does not write keeps the default `(auga-defaults)`
 ;; prints.  `#f` is a value like any other: it turns a boolean off, and names no
@@ -35,7 +37,8 @@
             auga-positions
             auga-shapes
             auga-formats
-            auga-layers))
+            auga-layers
+            auga-materials))
 
 ;; ---------------------------------------------------------------------------
 ;; What the program knows
@@ -50,6 +53,8 @@
 
 (define %layers '(background bottom top overlay))
 
+(define %materials '(plain glass))
+
 ;; Every value a settings file keeps when it says nothing: the same ones the
 ;; program's own defaults have, spelled once so `(auga-defaults)` can print them.
 (define %defaults
@@ -58,8 +63,12 @@
     (background . "#181b22")
     (accent . "#7aa2f7")
     (border-color . #f)
+    (border-width . 1)
     (radius . 16)
     (opacity . 0.94)
+    ;; What a card is made of, and whether it keeps room for a drop shadow.
+    (material . plain)
+    (shadow? . #f)
     (font . #f)
     (font-size . #f)
     (layer . overlay)
@@ -84,12 +93,12 @@
     (picker-format . hex)
     ;; The key HUD.
     (key-hud? . #t)
-    (key-hud-position . bottom-center)
+    (key-hud-position . bottom-right)
     (key-hud-size . 28)
     (key-hud-timeout . 1600)
     ;; The volume and brightness OSD.
     (osd? . #t)
-    (osd-position . top-right)
+    (osd-position . bottom-center)
     (osd-size . 240)
     (osd-timeout . 1400)
     (watch-brightness? . #t)
@@ -197,6 +206,7 @@
 (define (auga-shapes) %shapes)
 (define (auga-formats) %formats)
 (define (auga-layers) %layers)
+(define (auga-materials) %materials)
 
 ;; The values a settings file keeps when it says nothing.
 (define (auga-defaults) %defaults)
@@ -213,8 +223,12 @@
           (background %unset)
           (accent %unset)
           (border-color %unset)
+          (border-width %unset)
           (radius %unset)
           (opacity %unset)
+          ;; The material: a flat card, or frosted glass.
+          (material %unset)
+          (shadow? %unset)
           (font %unset)
           (font-size %unset)
           ;; Where a surface sits: its layer, its output, its gaps.
@@ -267,8 +281,12 @@
               (cons 'accent (%text "accent" (pick 'accent accent)))
               (cons 'border-color (%optional "border-color"
                                              (pick 'border-color border-color)))
+              (cons 'border-width (%whole "border-width"
+                                          (pick 'border-width border-width)))
               (cons 'radius (%whole "radius" (pick 'radius radius)))
               (cons 'opacity (%real "opacity" (pick 'opacity opacity)))
+              (cons 'material (%checked "material" (pick 'material material) %materials))
+              (cons 'shadow? (%boolean "shadow?" (pick 'shadow? shadow?)))
               (cons 'font (%optional "font" (pick 'font font)))
               (cons 'font-size (%optional "font-size" (pick 'font-size font-size)))
               (cons 'layer (%checked "layer" (pick 'layer layer) %layers))

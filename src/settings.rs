@@ -14,7 +14,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::{ColourFormat, LensShape, Position, SurfaceLayer, VERSION};
+use crate::{ColourFormat, LensShape, Material, Position, SurfaceLayer, VERSION};
 
 /// The smallest and largest lens a settings file may ask for, in pixels.
 pub const MIN_LENS_SIZE: i32 = 120;
@@ -35,8 +35,13 @@ pub struct Settings {
     pub background: String,
     pub accent: String,
     pub border_color: Option<String>,
+    pub border_width: i32,
     pub radius: i32,
     pub opacity: f64,
+    /// The card's material: a flat colour or frosted glass.
+    pub material: Material,
+    /// Whether a card keeps room for (and draws) a soft drop shadow.
+    pub shadow: bool,
     pub font: Option<String>,
     pub font_size: Option<String>,
     /// A stylesheet of your own, appended to the generated one.
@@ -92,8 +97,11 @@ impl Default for Settings {
             background: "#181b22".to_owned(),
             accent: "#7aa2f7".to_owned(),
             border_color: None,
+            border_width: 1,
             radius: 16,
             opacity: 0.94,
+            material: Material::Plain,
+            shadow: false,
             font: None,
             font_size: None,
             style_css: None,
@@ -115,11 +123,11 @@ impl Default for Settings {
             picker_grid: true,
             picker_format: ColourFormat::Hex,
             key_hud: true,
-            key_hud_position: Position::BottomCenter,
+            key_hud_position: Position::BottomRight,
             key_hud_size: 28,
             key_hud_timeout: 1600,
             osd: true,
-            osd_position: Position::TopRight,
+            osd_position: Position::BottomCenter,
             osd_size: 240,
             osd_timeout: 1400,
             watch_brightness: true,
@@ -137,6 +145,7 @@ impl Settings {
     /// and a command-line flag cannot disagree about what the program accepts.
     pub fn clamped(mut self) -> Self {
         self.radius = self.radius.clamp(0, 64);
+        self.border_width = self.border_width.clamp(0, 8);
         self.opacity = self.opacity.clamp(0.0, 1.0);
         self.margin = self.margin.clamp(0, 200);
         self.top_margin = self.top_margin.clamp(0, 200);
@@ -204,8 +213,11 @@ impl Settings {
              background: {background}\n\
              accent: {accent}\n\
              border-color: {border_color}\n\
+             border-width: {border_width}\n\
              radius: {radius}\n\
              opacity: {opacity}\n\
+             material: {material}\n\
+             shadow: {shadow}\n\
              font: {font}\n\
              font-size: {font_size}\n\
              layer: {layer}\n\
@@ -244,8 +256,11 @@ impl Settings {
             background = self.background,
             accent = self.accent,
             border_color = show(&self.border_color),
+            border_width = self.border_width,
             radius = self.radius,
             opacity = self.opacity,
+            material = self.material.name(),
+            shadow = flag(self.shadow),
             font = show(&self.font),
             font_size = show(&self.font_size),
             layer = self.layer.name(),
@@ -324,6 +339,21 @@ pub fn from_alist(entries: &[(String, crate::guile::SchemeValue)]) -> Settings {
                 }
             }
             "border-color" => settings.border_color = text(value),
+            "border-width" => {
+                if let Some(number) = integer(value) {
+                    settings.border_width = number;
+                }
+            }
+            "material" => {
+                if let Some(material) = text(value).as_deref().and_then(Material::parse) {
+                    settings.material = material;
+                }
+            }
+            "shadow?" => {
+                if let Some(enabled) = flag(value) {
+                    settings.shadow = enabled;
+                }
+            }
             "radius" => {
                 if let Some(number) = integer(value) {
                     settings.radius = number;
@@ -725,8 +755,11 @@ mod tests {
         assert_eq!(settings.background, "#181b22");
         assert_eq!(settings.accent, "#7aa2f7");
         assert_eq!(settings.border_color, None);
+        assert_eq!(settings.border_width, 1);
         assert_eq!(settings.radius, 16);
         assert_eq!(settings.opacity, 0.94);
+        assert_eq!(settings.material, Material::Plain);
+        assert!(!settings.shadow);
         assert_eq!(settings.style_css, None);
         assert_eq!(settings.layer, SurfaceLayer::Overlay);
         assert_eq!(settings.output, None);
@@ -745,11 +778,11 @@ mod tests {
         assert!(settings.picker_grid);
         assert_eq!(settings.picker_format, ColourFormat::Hex);
         assert!(settings.key_hud);
-        assert_eq!(settings.key_hud_position, Position::BottomCenter);
+        assert_eq!(settings.key_hud_position, Position::BottomRight);
         assert_eq!(settings.key_hud_size, 28);
         assert_eq!(settings.key_hud_timeout, 1600);
         assert!(settings.osd);
-        assert_eq!(settings.osd_position, Position::TopRight);
+        assert_eq!(settings.osd_position, Position::BottomCenter);
         assert_eq!(settings.osd_size, 240);
         assert_eq!(settings.osd_timeout, 1400);
         assert!(settings.watch_brightness);
@@ -763,6 +796,7 @@ mod tests {
     fn the_bounds_are_the_engines_own() {
         let settings = Settings {
             radius: 400,
+            border_width: 99,
             opacity: 4.0,
             lens_size: 10,
             lens_zoom: 100.0,
@@ -780,6 +814,7 @@ mod tests {
         .clamped();
 
         assert_eq!(settings.radius, 64);
+        assert_eq!(settings.border_width, 8);
         assert_eq!(settings.opacity, 1.0);
         assert_eq!(settings.lens_size, MIN_LENS_SIZE);
         assert_eq!(settings.lens_zoom, MAX_LENS_ZOOM);
@@ -841,8 +876,11 @@ mod tests {
             "background:",
             "accent:",
             "border-color:",
+            "border-width:",
             "radius:",
             "opacity:",
+            "material:",
+            "shadow:",
             "layer:",
             "output:",
             "lens-size:",
@@ -878,7 +916,11 @@ mod tests {
         assert!(rendered.contains("config: /tmp/settings.scm"));
         assert!(rendered.contains("lens-size: 220"));
         assert!(rendered.contains("lens-shape: circle"));
-        assert!(rendered.contains("key-hud-position: bottom-center"));
+        assert!(rendered.contains("key-hud-position: bottom-right"));
+        assert!(rendered.contains("osd-position: bottom-center"));
+        assert!(rendered.contains("material: plain"));
+        assert!(rendered.contains("border-width: 1"));
+        assert!(rendered.contains("shadow: false"));
         assert!(rendered.contains("picker-format: hex"));
         assert!(rendered.contains("output: -"));
         assert!(rendered.contains("input-devices: -"));

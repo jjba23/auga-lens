@@ -12,6 +12,79 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 Nothing yet. This is where the next release's entries will go.
 
+* v0.1.2 (2026-12-15)
+
+** Added
+
+- *Frosted glass, a border width and a drop shadow.*  =#:material 'glass=
+  draws the frosted card a desktop draws: a linear wash from light at the top
+  to dark at the bottom, a specular line along the top edge, an inner rim, a
+  brighter default border (=rgba(255, 255, 255, 0.26)=) and the same treatment
+  on the key pills; ='plain= is one flat colour and the default.
+  =#:border-width= (default 1, clamped to 0–8; 0 draws no border) sizes the
+  card border, and =#:shadow? #t= draws a soft drop shadow with the room it
+  needs kept inside the surface itself — 14 px of padding around the card,
+  carried by the =auga-frame= wrapper.  The Scheme module exports
+  =(auga-materials)= and refuses a material name it does not know like any
+  other checked name.
+
+- *Colours are CSS values everywhere.*  =#:background=, =#:foreground=,
+  =#:accent=, =#:border-color= and the picker's swatch accept =#rgb=, =#rgba=,
+  =#rrggbb=, =#rrggbbaa=, =rgb()= and =rgba()= (comma or CSS4 space and slash
+  form, percentages), CSS colour names and =transparent=.  =#:opacity=
+  multiplies whatever alpha the colour already carries, so
+  =rgba(18, 24, 38, 0.72)= at =0.8= is an alpha of 0.576; an opaque colour is
+  written to the stylesheet as hex and a translucent one stays =rgba()=.  A
+  value that names no colour falls back to the default instead of reaching
+  GTK's parser.
+
+- *The blur rules, documented.*  The README's new section says what the glass
+  material draws and what it cannot: a Wayland client cannot blur what is
+  behind its own surface, and GTK's =filter: blur()= blurs its own widget, so
+  the blur is a compositor rule on the =auga-osd= and =auga-keyhud= layer
+  namespaces — with the niri =layer-rule= block and the Hyprland =layerrule=s
+  written out, and KWin blurring them by default.
+
+- *The reproducible demo GIF.*  =scripts/record-demo.scm= records
+  =assets/auga-demo.gif= from the program itself in a live Wayland session: a
+  flat slide shown fullscreen with =mpv= as the backdrop, auga asked for each
+  of its faces in turn — the lens, the full-screen zoom, the colour picker, a
+  volume card, a brightness card, the key HUD — a still per stage taken with
+  =grim= once the pixels expected are on screen, and ImageMagick assembling
+  the frames with per-stage delays.  It runs on a private session bus, in a
+  temporary directory removed afterwards (=--keep= leaves it), and never
+  touches the settings of the session it is run from.  The GIF now opens the
+  README.
+
+** Changed
+
+- *The default corners.*  The OSD card now sits at =bottom-center= and the key
+  HUD at =bottom-right= (the OSD was =top-right=, the key HUD
+  =bottom-center=).  =(auga-defaults)=, =auga --print-config= and the README
+  agree on the pair.
+
+- *The README's settings reference* has the three new keys, the colour note,
+  a section on frosted glass and blur, and =scripts/record-demo.scm= in
+  Contributing; the version badge and the packaging examples name 0.1.2.
+
+** Verified
+
+- =cargo fmt --all --check=, =cargo clippy --offline --all-targets -- -D
+  warnings= in the four feature combinations, and =cargo test --offline
+  --locked= on this tree: 48 library tests, 4 command-line tests and the
+  harness-less =config= test (=auga config: ok=).
+- =scripts/headless-check.sh= passes 50 assertions in a headless =cage=
+  session with the glass card, the =auga-frame= wrapper and the new defaults;
+  the recorded key stream, the daemon verbs and the live reload are unchanged
+  and still green.
+- On the live niri session, =scripts/record-demo.scm= recorded the 11-stage
+  GIF (900×600, 64 colours, 11 frames) with the volume card at the bottom
+  centre, the key HUD at the bottom right, the lens, the zoom and the picker
+  around the pointer, and checked the pixels of the glass cards before each
+  still.
+- =org-lint= reports no issues on =README.org= and =NEWS.org=, and the README
+  exports to HTML.
+
 * v0.1.1 (2026-12-15)
 
 ** Changed
@@ -157,8 +230,8 @@ GNU Guile Scheme settings file it evaluates itself.
   forwarded to it; a one-shot invocation (=--osd=, =--lens=, =--pick=, ...)
   exits when its surface is gone.
 - *The control interface*, =org.jointhefreeworld.auga.Control= at
-  =/org/jointhefreeworld/auga/Control=: =Reload()=, `ShowOsd(kind, level,
-  detail, muted)= and =Quit()`.  The three verbs that have an answer —
+  =/org/jointhefreeworld/auga/Control=: =Reload()=, =ShowOsd(kind, level,
+  detail, muted)= and =Quit()=.  The three verbs that have an answer —
   =--reload=, =--osd= and =--quit= — ask the running daemon over it and exit
   with its answer (1 when the settings file raised or the OSD is off, 0
   otherwise), so a keybinding or a script gets a real result instead of a
@@ -180,8 +253,8 @@ GNU Guile Scheme settings file it evaluates itself.
 
 ** Verified
 
-- =cargo fmt --all --check=, `cargo clippy --all-targets --offline -- -D
-  warnings= and =cargo test --offline --locked` on this tree: 42 library tests,
+- =cargo fmt --all --check=, =cargo clippy --all-targets --offline -- -D
+  warnings= and =cargo test --offline --locked= on this tree: 42 library tests,
   4 command-line tests and the harness-less =config= test (a complete settings
   file read key by key through libguile, the defaults compared to
   =Settings::default()=, symbols and strings accepted in any case, bounds
@@ -189,8 +262,8 @@ GNU Guile Scheme settings file it evaluates itself.
   list, a raising file and a missing file, and =--print-config= run headless
   for all three).
 - The feature matrix: default, =--no-default-features=,
-  =--no-default-features --features guile= and `--no-default-features
-  --features layer-shell` all pass clippy with warnings fatal.
+  =--no-default-features --features guile= and =--no-default-features
+  --features layer-shell= all pass clippy with warnings fatal.
 - *The headless check, against a real layer-shell compositor with no GPU*:
   =scripts/headless-check.sh= passed 35 assertions in a headless =cage=
   session, run twice.  It checks with pixels read back by =grim=: the OSD card

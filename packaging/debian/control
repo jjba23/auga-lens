@@ -27,7 +27,7 @@ Description: magnifier, colour picker, key HUD and OSD for Wayland desktops
  Auga draws the overlays a desktop reaches for while presenting: a magnifying
  lens that follows the pointer, a full-screen zoom, a colour picker with a
  magnified pixel grid, a HUD that shows the keys being pressed, and the
- macOS-style card a volume or brightness change asks for.
+ frosted card a volume or brightness change asks for.
  .
  Its palette, placement, keys and timings are described in a GNU Guile Scheme
  settings file that auga evaluates itself with libguile.  It is one program

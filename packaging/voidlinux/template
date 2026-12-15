@@ -4,7 +4,7 @@
 # Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 #
 # auga draws the overlays a desktop reaches for while presenting: a lens, a
-# zoom, a colour picker, a key HUD and the macOS-style volume and brightness
+# zoom, a colour picker, a key HUD and the frosted volume and brightness
 # card.  It needs a wlr-layer-shell compositor and an input device the user may
 # read for the key HUD; neither is a service manager, so it runs unchanged on
 # Void.

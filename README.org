@@ -11,8 +11,15 @@ the card a volume or brightness change asks for — all on GTK4
 layer-shell surfaces, configured by a GNU Guile Scheme settings file it
 evaluates inside its own process.
 
-[[./badges/license-mit.svg]] [[./badges/version-0.1.1.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18.svg]] [[./badges/guile-3.0.svg]]
+[[./badges/license-mit.svg]] [[./badges/version-0.1.2.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18.svg]] [[./badges/guile-3.0.svg]]
 [[./badges/platform-linux-wayland.svg]]
+
+[[file:assets/auga-demo.gif]]
+
+/Every frame of that GIF is recorded from the program itself by
+=scripts/record-demo.scm= on a live Wayland session: the lens, the zoom, the
+colour picker, the volume card at the bottom centre and the key HUD at the
+bottom right./
 
 #+begin_quote
 You are about to show a screen full of small text.  You press a key:
@@ -196,7 +203,7 @@ excellent.  auga's answer is one program, one settings file and one process —
 and the honest table of what that trades away:
 
 | Capability                 | auga                                             | hyprpicker        | wshowkeys / showmethekey    | gromit-mpx      |
-|----------------------------|--------------------------------------------------|-------------------|-----------------------------|-----------------|
+|----------------------------+--------------------------------------------------+-------------------+-----------------------------+-----------------|
 | Compositor                 | wlr-layer-shell (Sway, Hyprland, niri, river, …) | Hyprland only     | wlroots layer shell         | Wayland and X11 |
 | Magnifying lens            | yes, circle or square, adjustable                | no                | no                          | no              |
 | Full-screen zoom           | yes, around the pointer                          | no                | no                          | no              |
@@ -228,7 +235,7 @@ What auga deliberately does differently:
 * Requirements
 
 | Requirement            | Why                                             | Notes                                                                           |
-|------------------------|-------------------------------------------------|---------------------------------------------------------------------------------|
+|------------------------+-------------------------------------------------+---------------------------------------------------------------------------------|
 | Linux                  | GTK 4, layer shell and evdev                    | Wayland or X11; layer shell needs Wayland                                       |
 | Rust 1.92 or newer     | auga is Rust (edition 2024)                     | =rustup= or your distribution's rustc                                           |
 | GTK 4.18 or newer      | Every surface auga draws                        | Development headers, found by pkg-config                                        |
@@ -302,7 +309,7 @@ scripts/install.sh --prefix=/usr --destdir=/tmp/stage --no-build
 #+end_src
 
 | Flag            | What it does                                            |
-|-----------------|---------------------------------------------------------|
+|-----------------+---------------------------------------------------------|
 | =--prefix DIR=  | install under =DIR= (default: =/usr/local=)             |
 | =--destdir DIR= | stage under =DIR=, as the Debian and Void recipes do    |
 | =--binary PATH= | install this =auga= instead of building one             |
@@ -339,10 +346,10 @@ sudo apt install build-essential cargo rustc pkg-config libgtk-4-dev \
                  libgtk4-layer-shell-dev guile-3.0-dev libwayland-dev
 
 ln -s packaging/debian debian
-dpkg-buildpackage -b -uc -us       # -> ../auga_0.1.0-1_amd64.deb
+dpkg-buildpackage -b -uc -us       # -> ../auga_0.1.2-1_amd64.deb
 rm debian
 
-sudo apt install ../auga_0.1.0-1_amd64.deb
+sudo apt install ../auga_0.1.2-1_amd64.deb
 #+end_src
 
 The package recommends =grim=, because a lens without a capture has nothing to
@@ -388,8 +395,8 @@ source directory:
 #+begin_src sh
 topdir=$(mktemp -d)
 mkdir -p "$topdir/SOURCES"
-git archive --format=tar.gz --prefix=auga-0.1.0/ \
-    -o "$topdir/SOURCES/auga-0.1.0.tar.gz" HEAD
+git archive --format=tar.gz --prefix=auga-0.1.2/ \
+    -o "$topdir/SOURCES/auga-0.1.2.tar.gz" HEAD
 rpmbuild -bb --define "_topdir $topdir" packaging/opensuse/auga.spec
 #+end_src
 
@@ -486,7 +493,7 @@ Two things people ask about first, both a line in the settings file:
 ** While the lens, the zoom or the picker is open
 
 | Key                   | Does                                                 |
-|-----------------------|------------------------------------------------------|
+|-----------------------+------------------------------------------------------|
 | =Escape=, =q=         | close the overlay                                    |
 | =+=, =-=, the wheel   | change the magnification                             |
 | =c=, =Enter=, a click | copy the colour under the pointer (and print it)     |
@@ -523,7 +530,7 @@ Usage: auga [OPTIONS]
 #+end_src
 
 | Flag                      | What it does                                | Notes                                                                |
-|---------------------------|---------------------------------------------|----------------------------------------------------------------------|
+|---------------------------+---------------------------------------------+----------------------------------------------------------------------|
 | =--lens=                  | Open the lens                               | Forwarded to a running daemon                                        |
 | =--zoom [FACTOR]=         | Open the full-screen zoom                   | =FACTOR= is 1 to 32                                                  |
 | =--pick=                  | Open the colour picker                      | Copies on click or Enter, then closes                                |
@@ -537,7 +544,7 @@ Usage: auga [OPTIONS]
 | =--print-config=          | Print the resolved settings and exit        | No display, no compositor, no GTK                                    |
 | =--style-css FILE=        | Append this stylesheet                      | Beats =#:style-css= in the file                                      |
 | =-h=, =--help=            | The help text above                         |                                                                      |
-| =-V=, =--version=         | =auga 0.1.0=                                |                                                                      |
+| =-V=, =--version=         | =auga 0.1.2=                                |                                                                      |
 
 Exit codes: =0= on success.  =1= when a verb with an answer got a no: the OSD
 is off in this session (=#:osd? #f=), the daemon's settings file raised on
@@ -577,7 +584,7 @@ gdbus call --session --dest org.jointhefreeworld.auga \
 #+end_src
 
 | Method             | Answers                                                                 |
-|--------------------|-------------------------------------------------------------------------|
+|--------------------+-------------------------------------------------------------------------|
 | =Reload()=         | =b=: whether the settings file was read                                 |
 | =ShowOsd(s i s b)= | =b=: whether a card was drawn — kind, level (=−1=: none), detail, muted |
 | =Quit()=           | nothing; stops the daemon                                               |
@@ -607,8 +614,11 @@ The file imports the language and says what the overlays should look like:
  #:background "#1d2021"
  #:accent "#83a598"
  #:border-color "rgba(235, 219, 178, 0.2)"
+ #:border-width 1
  #:radius 18
  #:opacity 0.94
+ #:material 'plain
+ #:shadow? #f
  #:font "Iosevka"
  #:font-size "10pt"
  #:layer 'overlay
@@ -633,12 +643,12 @@ The file imports the language and says what the overlays should look like:
  #:picker-format 'hex
  ;; the key HUD
  #:key-hud? #t
- #:key-hud-position 'bottom-center
+ #:key-hud-position 'bottom-right
  #:key-hud-size 28
  #:key-hud-timeout 1600
  ;; the volume and brightness card
  #:osd? #t
- #:osd-position 'top-right
+ #:osd-position 'bottom-center
  #:osd-size 240
  #:osd-timeout 1400
  #:watch-brightness? #t
@@ -676,47 +686,56 @@ nothing (=;; nothing yet=) is exactly today's defaults.
 
 ** Settings reference
 
-| Key                   | Default          | Meaning                                                                                                    |
-|-----------------------|------------------|------------------------------------------------------------------------------------------------------------|
-| =#:style-css=         | unset            | Stylesheet appended to the generated one; a relative path is beside the file                               |
-| =#:foreground=        | ="#f2f0eb"=      | Text colour of every surface                                                                               |
-| =#:background=        | ="#181b22"=      | Colour of the cards, and what the zoom paints behind its edges                                             |
-| =#:accent=            | ="#7aa2f7"=      | Rim of the lens, fill of the level bar, colour of the modifier pills                                       |
-| =#:border-color=      | unset            | Card border; =rgba(255, 255, 255, 0.12)= when unset                                                        |
-| =#:radius=            | =16=             | Corner radius in pixels; clamped to =0=–=64=                                                               |
-| =#:opacity=           | =0.94=           | =0=–=1=, folded into the card colour                                                                       |
-| =#:font=              | unset            | Font family                                                                                                |
-| =#:font-size=         | unset            | Font size, e.g. ="10pt"=                                                                                   |
-| =#:layer=             | ='overlay=       | Layer-shell layer: ='overlay=, ='top=, ='bottom= or ='background=                                          |
+Colours are CSS values: =#f2f0eb=, =#f2f0ebcc=, =rgb(242 240 235 / 90%)=, or a
+name such as =steelblue=; =#:opacity= multiplies whatever alpha the colour
+already carries (=rgba(18, 24, 38, 0.72)= at =0.8= is an alpha of 0.576).  A
+value that names no colour goes back to the default rather than reaching GTK's
+parser.
+
+| Key                   | Default          | Meaning                                                                                                        |
+|-----------------------+------------------+----------------------------------------------------------------------------------------------------------------|
+| =#:style-css=         | unset            | Stylesheet appended to the generated one; a relative path is beside the file                                   |
+| =#:foreground=        | ="#f2f0eb"=      | Text colour of every surface                                                                                   |
+| =#:background=        | ="#181b22"=      | Card colour, and what the zoom paints behind its edges; any CSS colour (=#rgb=, =rgba()=, a name)              |
+| =#:accent=            | ="#7aa2f7"=      | Rim of the lens, fill of the level bar, colour of the modifier pills                                           |
+| =#:border-color=      | unset            | Card border; =rgba(255, 255, 255, 0.12)= when unset, =rgba(255, 255, 255, 0.26)= on glass                      |
+| =#:border-width=      | =1=              | Width of the card border in pixels; =0= draws no border, clamped to =0=–=8=                                    |
+| =#:radius=            | =16=             | Corner radius in pixels; clamped to =0=–=64=                                                                   |
+| =#:opacity=           | =0.94=           | =0=–=1=, multiplied into the alpha the card colour already carries                                             |
+| =#:material=          | ='plain=         | What a card is made of: ='plain= (one flat colour) or ='glass= (frosted)                                       |
+| =#:shadow?=           | =#f=             | Draw a soft drop shadow, keeping 14 px inside the surface for it                                               |
+| =#:font=              | unset            | Font family                                                                                                    |
+| =#:font-size=         | unset            | Font size, e.g. ="10pt"=                                                                                       |
+| =#:layer=             | ='overlay=       | Layer-shell layer: ='overlay=, ='top=, ='bottom= or ='background=                                              |
 | =#:output=            | unset            | Connector to draw and capture (="eDP-1"=); unset: cards follow the compositor, overlays take the first monitor |
-| =#:margin=            | =12=             | Gap between a card and the edge of the output, clamped to =0=–=200=                                        |
-| =#:top-margin=        | =12=             | Extra gap a top-anchored card keeps for a bar                                                              |
-| =#:lens-size=         | =220=            | Diameter (or side) of the lens in pixels, clamped to =120=–=1600=                                          |
-| =#:lens-zoom=         | =2.5=            | How much the lens magnifies, clamped to =1.25=–=32=                                                        |
-| =#:lens-shape=        | ='circle=        | The outline of the lens: ='circle= or ='square=                                                            |
-| =#:lens-border=       | =3=              | Width of the rim in pixels, clamped to =0=–=24=                                                            |
-| =#:lens-dim=          | =0.35=           | How far everything outside the lens is darkened, =0=–=0.9=                                                 |
-| =#:lens-crosshair?=   | =#t=             | Draw a crosshair through the middle of the lens                                                            |
-| =#:zoom-factor=       | =2=              | The full-screen zoom's starting factor, clamped to =zoom-min=–=zoom-max=                                   |
-| =#:zoom-min=          | =1.25=           | How far the zoom may be widened, clamped to =1=–=32=                                                       |
-| =#:zoom-max=          | =8=              | How far the zoom may be narrowed in, clamped to =1=–=32=                                                   |
-| =#:zoom-step=         | =0.5=            | How much one wheel notch or key press moves the zoom, clamped to =0.05=–=4=                                |
-| =#:picker-zoom=       | =12=             | The picker's magnification, clamped to =2=–=64=                                                            |
-| =#:picker-grid?=      | =#t=             | Draw the grid of captured pixels in the picker                                                             |
-| =#:picker-format=     | ='hex=           | What the clipboard gets: ='hex=, ='rgb= or ='hsl=                                                          |
-| =#:key-hud?=          | =#t=             | Draw the key HUD, and read the keyboard while it is on                                                     |
-| =#:key-hud-position=  | ='bottom-center= | Where the key HUD sits: the six positions =#:osd-position= takes                                           |
-| =#:key-hud-size=      | =28=             | Type size of the key pills in pixels, clamped to =10=–=96=                                                 |
-| =#:key-hud-timeout=   | =1600=           | Milliseconds a tap lingers after the last release, clamped to =200=–=10000=                                |
-| =#:osd?=              | =#t=             | Draw the volume and brightness card                                                                        |
-| =#:osd-position=      | ='top-right=     | Where the card sits: =top-right=, =top-left=, =top-center=, =bottom-right=, =bottom-left=, =bottom-center= |
-| =#:osd-size=          | =240=            | Width of the card in pixels, clamped to =120=–=640=                                                        |
-| =#:osd-timeout=       | =1400=           | Milliseconds a card stays on screen, clamped to =200=–=10000=                                              |
-| =#:watch-brightness?= | =#t=             | Follow the backlight in =/sys/class/backlight=                                                             |
-| =#:watch-volume?=     | =#t=             | Follow the default sink through =pactl= or =wpctl=                                                         |
-| =#:input-devices=     | unset            | The input devices the key HUD reads: a path or a list; unset reads every readable =/dev/input/event*=      |
-| =#:capture-command=   | unset            | A program that writes a PNG to stdout; unset runs =grim=                                                   |
-| =#:copy-command=      | unset            | A program that receives the picked colour on stdin; unset uses the clipboard                               |
+| =#:margin=            | =12=             | Gap between a card and the edge of the output, clamped to =0=–=200=                                            |
+| =#:top-margin=        | =12=             | Extra gap a top-anchored card keeps for a bar                                                                  |
+| =#:lens-size=         | =220=            | Diameter (or side) of the lens in pixels, clamped to =120=–=1600=                                              |
+| =#:lens-zoom=         | =2.5=            | How much the lens magnifies, clamped to =1.25=–=32=                                                            |
+| =#:lens-shape=        | ='circle=        | The outline of the lens: ='circle= or ='square=                                                                |
+| =#:lens-border=       | =3=              | Width of the rim in pixels, clamped to =0=–=24=                                                                |
+| =#:lens-dim=          | =0.35=           | How far everything outside the lens is darkened, =0=–=0.9=                                                     |
+| =#:lens-crosshair?=   | =#t=             | Draw a crosshair through the middle of the lens                                                                |
+| =#:zoom-factor=       | =2=              | The full-screen zoom's starting factor, clamped to =zoom-min=–=zoom-max=                                       |
+| =#:zoom-min=          | =1.25=           | How far the zoom may be widened, clamped to =1=–=32=                                                           |
+| =#:zoom-max=          | =8=              | How far the zoom may be narrowed in, clamped to =1=–=32=                                                       |
+| =#:zoom-step=         | =0.5=            | How much one wheel notch or key press moves the zoom, clamped to =0.05=–=4=                                    |
+| =#:picker-zoom=       | =12=             | The picker's magnification, clamped to =2=–=64=                                                                |
+| =#:picker-grid?=      | =#t=             | Draw the grid of captured pixels in the picker                                                                 |
+| =#:picker-format=     | ='hex=           | What the clipboard gets: ='hex=, ='rgb= or ='hsl=                                                              |
+| =#:key-hud?=          | =#t=             | Draw the key HUD, and read the keyboard while it is on                                                         |
+| =#:key-hud-position=  | ='bottom-right=  | Where the key HUD sits: the six positions =#:osd-position= takes                                               |
+| =#:key-hud-size=      | =28=             | Type size of the key pills in pixels, clamped to =10=–=96=                                                     |
+| =#:key-hud-timeout=   | =1600=           | Milliseconds a tap lingers after the last release, clamped to =200=–=10000=                                    |
+| =#:osd?=              | =#t=             | Draw the volume and brightness card                                                                            |
+| =#:osd-position=      | ='bottom-center= | Where the card sits: =top-right=, =top-left=, =top-center=, =bottom-right=, =bottom-left=, =bottom-center=     |
+| =#:osd-size=          | =240=            | Width of the card in pixels, clamped to =120=–=640=                                                            |
+| =#:osd-timeout=       | =1400=           | Milliseconds a card stays on screen, clamped to =200=–=10000=                                                  |
+| =#:watch-brightness?= | =#t=             | Follow the backlight in =/sys/class/backlight=                                                                 |
+| =#:watch-volume?=     | =#t=             | Follow the default sink through =pactl= or =wpctl=                                                             |
+| =#:input-devices=     | unset            | The input devices the key HUD reads: a path or a list; unset reads every readable =/dev/input/event*=          |
+| =#:capture-command=   | unset            | A program that writes a PNG to stdout; unset runs =grim=                                                       |
+| =#:copy-command=      | unset            | A program that receives the picked colour on stdin; unset uses the clipboard                                   |
 
 The language is forgiving on purpose:
 
@@ -733,6 +752,49 @@ The language is forgiving on purpose:
 - *A file that raises is reported*, =--print-config= exits 2 without printing
   anything, and a running daemon keeps the settings it already had.
 
+** Frosted glass, blur and rounded corners
+
+- *=#:material 'glass= is the frosted card a desktop draws*: the same
+  translucent colour with a linear wash from light at the top to dark at the
+  bottom, a specular line along the top edge, an inner rim, a brighter default
+  border (=rgba(255, 255, 255, 0.26)=) and the same treatment on the key pills.
+  ='plain= is one flat colour and the default.
+- *The corners are =#:radius=* (clamped to =0=–=64=, and the GIF at the top is
+  =24=), and a =#:radius= of =0= is a square card.  The glass material does not
+  change the geometry: a card is the size =#:osd-size= asks for either way.
+- *A drop shadow is =#:shadow? #t=*: a soft edge below the card, with the room
+  it needs kept inside the surface itself (14 px of padding around the card, so
+  a shadowed card is 28 px larger each way than an unshadowed one).
+- *The blur is the compositor's job.*  A Wayland client cannot blur what is
+  behind its own surface, and =filter: blur()= in GTK blurs the widget's own
+  content rather than the screen behind it.  The layer namespaces =auga-osd=
+  and =auga-keyhud= are the hook — almost every compositor blurs translucent
+  layer surfaces the moment a rule names them.  KWin blurs them by default;
+  on niri and Hyprland:
+
+  #+begin_src conf
+  # niri: ~/.config/niri/config.kdl
+  layer-rule {
+    match namespace="^auga-(osd|keyhud)$"
+    background-effect {
+      blur true
+    }
+  }
+
+  # Hyprland: hyprland.conf
+  layerrule = blur, auga-osd
+  layerrule = blur, auga-keyhud
+  #+end_src
+
+Without such a rule the material still draws its wash, rim and highlight: a
+frosted card that is tinted, not blurred.  The tint is the settings' own — the
+GIF at the top uses =#:background "#141a26"= at =#:opacity 0.78= and
+=#:radius 24= — so the setting that keeps text legible over a busy desktop is
+=#:background= itself.
+
+The =auga-frame= wrapper is what gives the shadow its room and what a
+stylesheet of your own can reach to change it.
+
 ** Helpers and name lists
 
 Because a settings file is Scheme and not a format, it can call the language:
@@ -745,13 +807,14 @@ Because a settings file is Scheme and not a format, it can call the language:
 #+end_src
 
 | Procedure            | Answers                                                                |
-|----------------------|------------------------------------------------------------------------|
+|----------------------+------------------------------------------------------------------------|
 | =(auga-expand PATH)= | The path with a leading =~= expanded to =$HOME=                        |
 | =(auga-defaults)=    | The alist of every default this program uses, key by key               |
 | =(auga-positions)=   | =top-left top-right top-center bottom-left bottom-right bottom-center= |
 | =(auga-shapes)=      | =circle square=                                                        |
 | =(auga-formats)=     | =hex rgb hsl=                                                          |
 | =(auga-layers)=      | =background bottom top overlay=                                        |
+| =(auga-materials)=   | =plain glass=                                                          |
 | =(auga-settings)=    | What the reader asks for: the alist the file built                     |
 | =(auga-reset!)=      | Forget what the last file said; the reader calls it before a read      |
 
@@ -761,8 +824,9 @@ The generated stylesheet is a starting point.  These are the classes to hook
 into, and the layer namespaces to match in a compositor's window rules:
 
 | Class / namespace                       | What it is                                              |
-|-----------------------------------------|---------------------------------------------------------|
+|-----------------------------------------+---------------------------------------------------------|
 | =auga-surface=                          | Every auga window; its own fill is transparent          |
+| =auga-frame=                            | The card's wrapper: keeps the room a shadow falls into  |
 | =auga-card=                             | The shared card material: background, border, radius    |
 | =auga-osd=                              | The volume/brightness card (=auga-osd= layer namespace) |
 | =auga-osd-icon=, =auga-osd-monogram=    | The icon, or the letter a generic card shows            |
@@ -800,20 +864,20 @@ stay in force.
 * Troubleshooting
 
 | Symptom                                                     | What it is                                                                                                          |
-|-------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------|
+|-------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------|
 | =no capture program found: 'grim' is not installed=         | Install =grim=, or name a program with =#:capture-command=                                                          |
 | ='grim' could not capture the screen: ...=                  | Usually a session without wlr-screencopy, or =#:output= names a connector that is not there                         |
-| A lens over the wrong monitor                               | Set =#:output "eDP-1"= (or your connector); unset, the capture and the overlay share the display's first monitor     |
-| =auga: output 'X' is not connected; ... on Y=               | =#:output= named a connector that is not there; the overlay fell back to Y                                           |
-| A card on the wrong monitor                                 | =#:output= by connector; unset lets the compositor choose                                                            |
+| A lens over the wrong monitor                               | Set =#:output "eDP-1"= (or your connector); unset, the capture and the overlay share the display's first monitor    |
+| =auga: output 'X' is not connected; ... on Y=               | =#:output= named a connector that is not there; the overlay fell back to Y                                          |
+| A card on the wrong monitor                                 | =#:output= by connector; unset lets the compositor choose                                                           |
 | =no input device is readable= on stderr                     | Add your user to the =input= group (=usermod -aG input $USER=, then log out and in)                                 |
 | =none of the input devices the settings name could be read= | =#:input-devices= names a path the user cannot read, or one that is not there                                       |
 | The key HUD shows nothing without that line                 | =#:key-hud? #f= in the settings file, or the daemon is not running                                                  |
 | No volume card when the volume moves                        | Install =pactl= (=pulseaudio-utils=) or =wpctl= (=wireplumber=); the brightness card needs neither                  |
 | No brightness card                                          | The machine has no =/sys/class/backlight= device this user may read                                                 |
-| A card is in the wrong corner                               | =#:osd-position=, =#:key-hud-position=, and =#:margin= / =#:top-margin= for a bar; a resolution change moves it    |
+| A card is in the wrong corner                               | =#:osd-position=, =#:key-hud-position=, and =#:margin= / =#:top-margin= for a bar; a resolution change moves it     |
 | A card is under the bar                                     | Keep =#:layer 'overlay=, or raise =#:top-margin=                                                                    |
-| The lens, zoom or picker is all black                       | The capture failed or was of another output; =#:output= names the screen, =r= recaptures after a change            |
+| The lens, zoom or picker is all black                       | The capture failed or was of another output; =#:output= names the screen, =r= recaptures after a change             |
 | =--print-config= prints nothing and exits 2                 | The settings file raised; the reason is on stderr                                                                   |
 | =--reload= exits 1 while the daemon keeps running           | The daemon's settings file raised; the reason is on the daemon's stderr                                             |
 | A save is not picked up                                     | The daemon watches the file it was started with: =auga --reload= or =auga --config PATH=                            |
@@ -834,6 +898,33 @@ maak version        # the version this checkout would be released as
 maak version-check  # do the files that name the version agree?
 maak sync-version   # write the version source's version into its copies
 maak release [X.Y.Z] [NOTES]
+#+end_src
+
+** The demo GIF
+
+=scripts/record-demo.scm= records the GIF the top of this README opens with,
+from the program itself in a live Wayland session: a flat slide is shown
+fullscreen (=mpv=) as the backdrop, auga is asked for each of its faces in turn
+— the lens, the full-screen zoom, the colour picker, a volume card, a
+brightness card and the key HUD — and a still is taken of every stage with
+=grim= before ImageMagick assembles them into one GIF.  The run is
+frame-driven: every stage waits for the pixels it expects (a dimmed output, a
+card, the key pills), so the file comes out the same on a fast machine and a
+slow one.
+
+The configuration, the recorded key stream and the stills live in a temporary
+directory that is removed when the recording is done (=--keep= leaves it), and
+the run takes a session bus of its own through =dbus-run-session= where that
+is installed, so it never talks to an auga daemon you already have running.
+A live session is what it needs, because the demo is about where the overlays
+land: a headless =cage= ignores layer-shell anchors.
+
+It needs =guile= 3.0, =mpv=, =grim=, ImageMagick (=magick=), =wtype=, a
+=target/debug/auga= built with =cargo build=, and =dbus-run-session=:
+
+#+begin_src sh
+scripts/record-demo.scm                          # writes assets/auga-demo.gif
+scripts/record-demo.scm /tmp/auga.gif --keep     # another path, keep stills
 #+end_src
 
 ** The headless check

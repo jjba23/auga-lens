@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use auga::settings::{self, Settings};
-use auga::{ColourFormat, LensShape, Position, SurfaceLayer, VERSION};
+use auga::{ColourFormat, LensShape, Material, Position, SurfaceLayer, VERSION};
 
 fn write(directory: &Path, name: &str, body: &str) -> PathBuf {
     let path = directory.join(name);
@@ -62,8 +62,11 @@ fn main() {
  #:background "#1d2021"
  #:accent "#83a598"
  #:border-color "rgba(235, 219, 178, 0.2)"
+ #:border-width 3
  #:radius 20
  #:opacity 0.8
+ #:material 'glass
+ #:shadow? #t
  #:font "Iosevka"
  #:font-size "11pt"
  #:layer 'top
@@ -111,8 +114,11 @@ fn main() {
         settings.border_color.as_deref(),
         Some("rgba(235, 219, 178, 0.2)")
     );
+    assert_eq!(settings.border_width, 3);
     assert_eq!(settings.radius, 20);
     assert_eq!(settings.opacity, 0.8);
+    assert_eq!(settings.material, Material::Glass);
+    assert!(settings.shadow);
     assert_eq!(settings.font.as_deref(), Some("Iosevka"));
     assert_eq!(settings.font_size.as_deref(), Some("11pt"));
     assert_eq!(settings.layer, SurfaceLayer::Top);
@@ -278,6 +284,7 @@ fn main() {
             "non-negative number",
         ),
         ("bad-bool.scm", "(auga! #:osd? 'yes)", "expects #t or #f"),
+        ("bad-material.scm", "(auga! #:material 'marble)", "plain"),
     ] {
         let broken = write(
             directory.path(),
@@ -332,6 +339,9 @@ fn main() {
     assert!(output.contains("key-hud-position: top-left"), "{output}");
     assert!(output.contains("osd-position: bottom-left"), "{output}");
     assert!(output.contains("picker-format: rgb"), "{output}");
+    assert!(output.contains("material: glass"), "{output}");
+    assert!(output.contains("border-width: 3"), "{output}");
+    assert!(output.contains("shadow: true"), "{output}");
     assert!(output.contains("layer: top"), "{output}");
     assert!(output.contains("output: eDP-1"), "{output}");
     assert!(
@@ -361,7 +371,11 @@ fn main() {
 
     assert!(output.contains("lens-size: 220"), "{output}");
     assert!(output.contains("key-hud: true"), "{output}");
-    assert!(output.contains("osd-position: top-right"), "{output}");
+    assert!(
+        output.contains("key-hud-position: bottom-right"),
+        "{output}"
+    );
+    assert!(output.contains("osd-position: bottom-center"), "{output}");
 
     // The Scheme the language lives in is never the working directory.
     for path in settings::scheme_paths() {
