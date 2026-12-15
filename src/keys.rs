@@ -20,6 +20,7 @@
 use std::fs::File;
 use std::io::Read;
 use std::os::unix::fs::FileTypeExt;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// The event type of a key: `EV_KEY` in `linux/input-event-codes.h`.
@@ -229,9 +230,10 @@ impl KeyHudState {
     }
 
     /// Note that `code` went down.  Answer whether that changed the HUD: an
-    /// auto-repeat or a second keyboard repeating a held key changes nothing.
+    /// auto-repeat, a second keyboard repeating a held key, or a code with no
+    /// name a HUD could print changes nothing.
     pub fn press(&mut self, code: u16) -> bool {
-        if self.held.contains(&code) {
+        if key_name(code).is_none() || self.held.contains(&code) {
             return false;
         }
 
@@ -294,7 +296,7 @@ impl KeyHudState {
 }
 
 /// Decode one `struct input_event` from the head of `bytes`, given the size of
-/// the two `timeval` fields on this platform (`2 * size_of::<timeval>()`).
+/// its leading `struct timeval` on this platform (`size_of::<timeval>()`).
 /// Answer the event type, its code and its value, or `None` when the record
 /// is not whole.
 pub fn decode_event(bytes: &[u8], time_bytes: usize) -> Option<(u16, u16, i32)> {
@@ -318,61 +320,85 @@ pub fn decode_event(bytes: &[u8], time_bytes: usize) -> Option<(u16, u16, i32)> 
     Some((event_type, code, value))
 }
 
-/// The size of one `struct input_event` on this platform.
+/// The size of one `struct input_event` on this platform: the `timeval` at its
+/// head, then `type` and `code` (`__u16` each) and `value` (`__s32`).
 fn event_size() -> usize {
     time_bytes() + 8
 }
 
-/// The bytes of `struct timeval` at the head of one `struct input_event`.
+/// The bytes of the `struct timeval` at the head of one `struct input_event`.
+///
+/// A `timeval` is `tv_sec` and `tv_usec`, two words: sixteen bytes on a
+/// 64-bit machine and eight on a 32-bit one.  The single most important
+/// constant here — a record read at the wrong offset is a record that never
+/// happened, which is a key HUD that silently shows nothing.
 fn time_bytes() -> usize {
-    2 * std::mem::size_of::<libc::timeval>()
+    std::mem::size_of::<libc::timeval>()
 }
 
-/// Start reading every input device this user may read, and call `report` for
-/// each key press and release.  `report` is called from the reader thread; a
-/// caller with a GTK main loop hops to it with `glib::MainContext::invoke`.
+/// Start reading every input device this user may read — or the `devices` a
+/// settings file named — and call `report` for each key press and release.
+/// `report` is called from the reader thread; a caller with a GTK main loop
+/// hops to it with `glib::MainContext::invoke`.
+///
+/// With `devices` empty, every character device called `event*` in
+/// `/dev/input` that can be opened is read.  A named device is read as it is,
+/// whatever kind of file it is: a keyboard's event node in a session that
+/// leaves most of `/dev/input` closed, or a recorded stream of events when the
+/// HUD is being checked.
 ///
 /// Answer how many devices were opened.  None readable is a sentence, not a
 /// crash: the rest of the program works without a key HUD.
-pub fn listen(report: impl Fn(KeyEvent) + Send + Sync + 'static) -> Result<usize, String> {
+pub fn listen(
+    report: impl Fn(KeyEvent) + Send + Sync + 'static,
+    devices: &[PathBuf],
+) -> Result<usize, String> {
     let report: Arc<dyn Fn(KeyEvent) + Send + Sync> = Arc::new(report);
-    let directory = std::fs::read_dir("/dev/input")
-        .map_err(|error| format!("cannot read /dev/input: {error}"))?;
-    let mut devices = Vec::new();
+    let named = !devices.is_empty();
+    let candidates: Vec<PathBuf> = if named {
+        devices.to_vec()
+    } else {
+        let directory = std::fs::read_dir("/dev/input")
+            .map_err(|error| format!("cannot read /dev/input: {error}"))?;
 
-    for entry in directory.flatten() {
-        let name = entry.file_name();
+        directory
+            .flatten()
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with("event"))
+            .filter(|entry| {
+                entry
+                    .metadata()
+                    .is_ok_and(|metadata| metadata.file_type().is_char_device())
+            })
+            .map(|entry| entry.path())
+            .collect()
+    };
+    let mut readable = Vec::new();
 
-        if !name.to_string_lossy().starts_with("event") {
-            continue;
-        }
-
-        let path = entry.path();
-
-        let metadata = match entry.metadata() {
-            Ok(metadata) => metadata,
-            Err(_) => continue,
-        };
-
-        if !metadata.file_type().is_char_device() {
-            continue;
-        }
-
+    for path in candidates {
         if let Ok(file) = File::open(&path) {
-            devices.push((path, file));
+            readable.push((path, file));
         }
     }
 
-    if devices.is_empty() {
-        return Err(
+    if readable.is_empty() {
+        return Err(if named {
+            format!(
+                "none of the input devices the settings name could be read: {}",
+                devices
+                    .iter()
+                    .map(|path| path.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        } else {
             "no input device is readable; add your user to the 'input' group to see the keys"
-                .to_owned(),
-        );
+                .to_owned()
+        });
     }
 
-    let count = devices.len();
+    let count = readable.len();
 
-    for (path, file) in devices {
+    for (path, file) in readable {
         let report = Arc::clone(&report);
         let name = path.display().to_string();
         let device = name.clone();
@@ -431,6 +457,8 @@ fn read_device(mut file: File, name: &str, report: Arc<dyn Fn(KeyEvent) + Send +
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::{
         Action, KeyEvent, KeyHudState, decode_event, is_modifier, key_name, modifier_name,
     };
@@ -480,8 +508,11 @@ mod tests {
         assert!(state.press(30));
         assert!(state.press(29));
         assert!(state.press(42));
-        // Auto-repeat of a key that is already down changes nothing.
+        // Auto-repeat of a key that is already down changes nothing, and
+        // neither does a key the HUD has no name to print.
         assert!(!state.press(30));
+        assert!(!state.press(999));
+        assert!(!state.press(0x110));
         assert_eq!(state.labels(), vec!["Ctrl", "Shift", "A"]);
 
         assert!(state.press(56));
@@ -512,6 +543,8 @@ mod tests {
     #[test]
     fn an_input_event_is_read_from_the_bytes_the_kernel_writes() {
         // A 64-bit `input_event`: 16 bytes of timeval, then type, code, value.
+        // The offsets are the kernel's, not this program's: a record laid out
+        // any other way is a record the reader must not decode.
         let mut bytes = vec![0u8; 24];
 
         bytes[16..18].copy_from_slice(&1u16.to_ne_bytes()); // EV_KEY
@@ -524,6 +557,72 @@ mod tests {
         assert_eq!(decode_event(&bytes, 16), Some((1, 30, 0)));
 
         assert_eq!(decode_event(&bytes[..20], 16), None);
+
+        // And the size the reader uses for this platform is the one the
+        // kernel writes: a `timeval` and three words on a 64-bit machine.
+        if std::mem::size_of::<usize>() == 8 {
+            assert_eq!(super::time_bytes(), 16);
+            assert_eq!(super::event_size(), 24);
+        }
+    }
+
+    #[test]
+    fn a_named_device_is_read_and_reports_its_events() {
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        let path = directory.path().join("events");
+        let time = std::mem::size_of::<libc::timeval>();
+        let mut stream = Vec::new();
+
+        // Ctrl down, A down, A up: the bytes the kernel writes for them.
+        for (code, value) in [(29u16, 1i32), (30u16, 1), (30u16, 0)] {
+            stream.extend(vec![0u8; time]);
+            stream.extend_from_slice(&1u16.to_ne_bytes());
+            stream.extend_from_slice(&code.to_ne_bytes());
+            stream.extend_from_slice(&value.to_ne_bytes());
+        }
+
+        std::fs::write(&path, stream).expect("write the stream");
+
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let sender = std::sync::Mutex::new(sender);
+        let count = super::listen(
+            move |event| {
+                let _ = sender.lock().expect("the channel").send(event);
+            },
+            std::slice::from_ref(&path),
+        )
+        .expect("the named device is read");
+
+        assert_eq!(count, 1);
+        assert_eq!(
+            receiver.recv_timeout(std::time::Duration::from_secs(2)),
+            Ok(KeyEvent {
+                code: 29,
+                action: Action::Press
+            })
+        );
+        assert_eq!(
+            receiver.recv_timeout(std::time::Duration::from_secs(2)),
+            Ok(KeyEvent {
+                code: 30,
+                action: Action::Press
+            })
+        );
+        assert_eq!(
+            receiver.recv_timeout(std::time::Duration::from_secs(2)),
+            Ok(KeyEvent {
+                code: 30,
+                action: Action::Release
+            })
+        );
+    }
+
+    #[test]
+    fn a_named_device_that_cannot_be_read_is_a_sentence() {
+        let error = super::listen(|_| {}, &[PathBuf::from("/nonexistent/event9")])
+            .expect_err("nothing was opened");
+
+        assert!(error.contains("/nonexistent/event9"), "{error}");
     }
 
     #[test]

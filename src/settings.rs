@@ -75,6 +75,9 @@ pub struct Settings {
     pub osd_timeout: i32,
     pub watch_brightness: bool,
     pub watch_volume: bool,
+    /// The input devices the key HUD reads; empty reads every readable
+    /// `/dev/input/event*`.
+    pub input_devices: Vec<PathBuf>,
     // The two external programs a session may name.
     pub capture_command: Option<String>,
     pub copy_command: Option<String>,
@@ -121,6 +124,7 @@ impl Default for Settings {
             osd_timeout: 1400,
             watch_brightness: true,
             watch_volume: true,
+            input_devices: Vec::new(),
             capture_command: None,
             copy_command: None,
             warnings: Vec::new(),
@@ -231,6 +235,7 @@ impl Settings {
              osd-timeout: {osd_timeout}\n\
              watch-brightness: {watch_brightness}\n\
              watch-volume: {watch_volume}\n\
+             input-devices: {input_devices}\n\
              capture-command: {capture_command}\n\
              copy-command: {copy_command}\n",
             config = config.display(),
@@ -270,6 +275,15 @@ impl Settings {
             osd_timeout = self.osd_timeout,
             watch_brightness = flag(self.watch_brightness),
             watch_volume = flag(self.watch_volume),
+            input_devices = if self.input_devices.is_empty() {
+                "-".to_owned()
+            } else {
+                self.input_devices
+                    .iter()
+                    .map(|path| path.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            },
             capture_command = show(&self.capture_command),
             copy_command = show(&self.copy_command),
         )
@@ -453,6 +467,7 @@ pub fn from_alist(entries: &[(String, crate::guile::SchemeValue)]) -> Settings {
                     settings.watch_volume = enabled;
                 }
             }
+            "input-devices" => settings.input_devices = path_list(value),
             "capture-command" => settings.capture_command = text(value),
             "copy-command" => settings.copy_command = text(value),
             _ => {}
@@ -460,6 +475,18 @@ pub fn from_alist(entries: &[(String, crate::guile::SchemeValue)]) -> Settings {
     }
 
     settings.clamped()
+}
+
+/// `#:input-devices` is one path or a list of paths; nothing named is every
+/// readable device.
+#[cfg(feature = "guile")]
+fn path_list(value: &crate::guile::SchemeValue) -> Vec<PathBuf> {
+    use crate::guile::SchemeValue;
+
+    match value {
+        SchemeValue::List(items) => items.iter().filter_map(text).map(PathBuf::from).collect(),
+        single => text(single).map(PathBuf::from).into_iter().collect(),
+    }
 }
 
 #[cfg(feature = "guile")]
@@ -841,6 +868,7 @@ mod tests {
             "osd-timeout:",
             "watch-brightness:",
             "watch-volume:",
+            "input-devices:",
             "capture-command:",
             "copy-command:",
         ] {
@@ -853,6 +881,7 @@ mod tests {
         assert!(rendered.contains("key-hud-position: bottom-center"));
         assert!(rendered.contains("picker-format: hex"));
         assert!(rendered.contains("output: -"));
+        assert!(rendered.contains("input-devices: -"));
         assert!(rendered.contains("key-hud: true"));
     }
 }

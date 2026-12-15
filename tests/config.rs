@@ -93,6 +93,7 @@ fn main() {
  #:osd-timeout 2000
  #:watch-brightness? #f
  #:watch-volume? #f
+ #:input-devices (list "/dev/input/event3" "/dev/input/event7")
  #:capture-command "wayshot"
  #:copy-command "wl-copy")
 "##,
@@ -141,6 +142,13 @@ fn main() {
     assert_eq!(settings.osd_timeout, 2000);
     assert!(!settings.watch_brightness);
     assert!(!settings.watch_volume);
+    assert_eq!(
+        settings.input_devices,
+        vec![
+            PathBuf::from("/dev/input/event3"),
+            PathBuf::from("/dev/input/event7")
+        ]
+    );
     assert_eq!(settings.capture_command.as_deref(), Some("wayshot"));
     assert_eq!(settings.copy_command.as_deref(), Some("wl-copy"));
 
@@ -181,6 +189,20 @@ fn main() {
     assert_eq!(unset.style_css, None);
     assert_eq!(unset.output, None);
     assert_eq!(unset.font, None);
+    assert!(unset.input_devices.is_empty());
+
+    // One input device may be a bare string, with its `~` expanded.
+    let one_device = settings::load(&write(
+        directory.path(),
+        "one-device.scm",
+        "(use-modules (auga config)) (auga! #:input-devices \"~/event3\")\n",
+    ))
+    .expect("one named input device is read");
+
+    assert_eq!(
+        one_device.input_devices,
+        vec![PathBuf::from(format!("{home}/event3"))]
+    );
 
     // A name may be written as a symbol or as a string, in any case, and the
     // bounds are the program's own.
@@ -312,6 +334,10 @@ fn main() {
     assert!(output.contains("picker-format: rgb"), "{output}");
     assert!(output.contains("layer: top"), "{output}");
     assert!(output.contains("output: eDP-1"), "{output}");
+    assert!(
+        output.contains("input-devices: /dev/input/event3, /dev/input/event7"),
+        "{output}"
+    );
     assert!(output.contains("capture-command: wayshot"), "{output}");
     assert!(output.contains("copy-command: wl-copy"), "{output}");
 

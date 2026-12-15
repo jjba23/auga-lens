@@ -256,7 +256,7 @@ pub fn watch(
 
                 let report = Arc::clone(&report);
 
-                glib::MainContext::default().invoke(move || report(Kind::Volume, level));
+                crate::on_main_thread(move || report(Kind::Volume, level));
             };
 
             // Event driven first: `pactl subscribe` prints a line whenever a

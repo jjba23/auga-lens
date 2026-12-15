@@ -546,23 +546,46 @@ impl OsdSurface {
             return;
         }
 
+        // The clock starts when the frame this card just asked for has been
+        // painted: an idle source runs after the redraw, so a moment that kept
+        // the loop busy — the first start of a fresh session waiting on the
+        // portal, say — cannot eat the card's whole lifetime before its first
+        // frame is on screen.
         let weak = Rc::downgrade(&self.inner);
-        let source =
-            glib::timeout_add_local_once(Duration::from_millis(timeout as u64), move || {
-                if let Some(inner) = weak.upgrade() {
-                    let surface = OsdSurface { inner };
+        let pending = glib::idle_add_local_once(move || {
+            let Some(inner) = weak.upgrade() else {
+                return;
+            };
+            let surface = OsdSurface { inner };
+            let timeout = surface.inner.borrow().timeout_ms;
 
-                    // This source is the one that just fired; forgetting it
-                    // before hiding is what keeps the removal a no-op.
-                    surface.inner.borrow_mut().source = None;
-                    surface.hide();
-                    // A one-shot `auga --osd volume 40` exits when its card is
-                    // gone; the resident daemon's hook does nothing.
-                    crate::idle();
-                }
-            });
+            if timeout <= 0 {
+                surface.inner.borrow_mut().source = None;
 
-        self.inner.borrow_mut().source = Some(source);
+                return;
+            }
+
+            let weak = Rc::downgrade(&surface.inner);
+            let source =
+                glib::timeout_add_local_once(Duration::from_millis(timeout as u64), move || {
+                    if let Some(inner) = weak.upgrade() {
+                        let surface = OsdSurface { inner };
+
+                        // This source is the one that just fired; forgetting
+                        // it before hiding is what keeps the removal a no-op.
+                        surface.inner.borrow_mut().source = None;
+                        surface.hide();
+                        // A one-shot `auga --osd volume 40` exits when its
+                        // card is gone; the resident daemon's hook does
+                        // nothing.
+                        crate::idle();
+                    }
+                });
+
+            surface.inner.borrow_mut().source = Some(source);
+        });
+
+        self.inner.borrow_mut().source = Some(pending);
     }
 
     fn place(&self) {

@@ -100,8 +100,9 @@ struct State {
     mode: Mode,
     frame: Frame,
     surface: cairo::ImageSurface,
-    /// The pointer, in logical surface coordinates.
-    pointer: (f64, f64),
+    /// The pointer, in logical surface coordinates; `None` until it first
+    /// moves, which draws from the middle of the surface rather than a corner.
+    pointer: Option<(f64, f64)>,
     zoom: f64,
     settings: Settings,
 }
@@ -127,10 +128,15 @@ impl LensOverlay {
 
         area.set_hexpand(true);
         area.set_vexpand(true);
+        area.set_can_focus(true);
         area.set_focusable(true);
         area.set_cursor_from_name(Some("crosshair"));
         window.set_child(Some(&area));
         window.set_focusable(true);
+        // The overlay's keys go to the drawing area: it is the window's focus
+        // widget before the surface is even mapped, so there is no moment in
+        // which a key press has nowhere to land.
+        gtk::prelude::GtkWindowExt::set_focus(&window, Some(&area));
 
         if crate::layer_shell_available() {
             #[cfg(feature = "layer-shell")]
@@ -169,7 +175,7 @@ impl LensOverlay {
             mode,
             frame,
             surface,
-            pointer: (0.0, 0.0),
+            pointer: None,
             zoom,
             settings: settings.clone(),
         }));
@@ -189,7 +195,7 @@ impl LensOverlay {
 
         motion.connect_motion(move |_, x, y| {
             if let Some(state) = motion_state.upgrade() {
-                state.borrow_mut().pointer = (x, y);
+                state.borrow_mut().pointer = Some((x, y));
 
                 if let Some(area) = motion_area.upgrade() {
                     area.queue_draw();
@@ -229,7 +235,7 @@ impl LensOverlay {
                 let close = {
                     let mut state = state.borrow_mut();
 
-                    state.pointer = (x, y);
+                    state.pointer = Some((x, y));
                     state.copy_colour();
 
                     state.mode == Mode::Picker
@@ -285,6 +291,19 @@ impl LensOverlay {
             }
         });
         window.add_controller(keys);
+
+        // A window is not mapped when present() returns, and a widget that is
+        // not mapped cannot take the focus: grab it as soon as the overlay is
+        // on screen, and again when the window becomes active, so the first
+        // key press reaches the overlay rather than falling on the floor.
+        let focus_area = area.clone();
+        window.connect_map(move |_| {
+            focus_area.grab_focus();
+        });
+        let active_area = area.clone();
+        window.connect_is_active_notify(move |_| {
+            active_area.grab_focus();
+        });
 
         let overlay = Self { inner: state };
         let closing = window.clone();
@@ -376,7 +395,14 @@ impl State {
             Some('c') => {
                 self.copy_colour();
 
-                return Outcome::redraw();
+                // Copying is the last thing a pick is for: the picker closes
+                // the way a click or Enter does, while the lens and the zoom
+                // stay up so the colour can be read beside them.
+                return if self.mode == Mode::Picker {
+                    Outcome::closing()
+                } else {
+                    Outcome::redraw()
+                };
             }
             Some('r') => {
                 self.recapture();
@@ -428,48 +454,44 @@ impl State {
     /// Change how much the lens magnifies: the lens and the picker scale, the
     /// full-screen zoom steps by the configured increment.
     fn adjust_zoom(&mut self, direction: f64) {
-        match self.mode {
-            Mode::Lens => {
-                let factor = if direction > 0.0 { 1.25 } else { 1.0 / 1.25 };
-
-                self.zoom = (self.zoom * factor).clamp(MIN_LENS_ZOOM, MAX_LENS_ZOOM);
-            }
-            Mode::Zoom => {
-                self.zoom = (self.zoom + direction * self.settings.zoom_step)
-                    .clamp(self.settings.zoom_min, self.settings.zoom_max);
-            }
-            Mode::Picker => {
-                let factor = if direction > 0.0 { 2.0 } else { 0.5 };
-
-                self.zoom = (self.zoom * factor).clamp(2.0, 64.0);
-            }
-        }
+        self.zoom = adjust_zoom(self.zoom, direction, self.mode, &self.settings);
     }
 
     /// Move the pointer by `dx`/`dy` captured pixels, for precision the mouse
     /// does not have.
     fn nudge(&mut self, dx: f64, dy: f64) {
-        let width = f64::from(self.area.width().max(1));
-        let height = f64::from(self.area.height().max(1));
-        let sx = f64::from(self.frame.width) / width;
-        let sy = f64::from(self.frame.height) / height;
+        let pointer = self.pointer();
 
-        self.pointer.0 = (self.pointer.0 + dx / sx).clamp(0.0, width);
-        self.pointer.1 = (self.pointer.1 + dy / sy).clamp(0.0, height);
+        self.pointer = Some(nudge_pointer(
+            pointer,
+            dx,
+            dy,
+            f64::from(self.area.width().max(1)),
+            f64::from(self.area.height().max(1)),
+            self.frame.width,
+            self.frame.height,
+        ));
     }
 
-    /// The colour of the captured pixel under the pointer.
-    fn colour_at_pointer(&self) -> Option<Colour> {
-        let width = f64::from(self.area.width().max(1));
-        let height = f64::from(self.area.height().max(1));
-        let maximum_x = self.frame.width.saturating_sub(1).max(0);
-        let maximum_y = self.frame.height.saturating_sub(1).max(0);
-        let fx = (self.pointer.0 * f64::from(self.frame.width) / width)
-            .floor()
-            .clamp(0.0, f64::from(maximum_x)) as i32;
-        let fy = (self.pointer.1 * f64::from(self.frame.height) / height)
-            .floor()
-            .clamp(0.0, f64::from(maximum_y)) as i32;
+    /// The pointer, or the middle of the surface until the pointer first moves.
+    fn pointer(&self) -> (f64, f64) {
+        self.pointer.unwrap_or_else(|| {
+            (
+                f64::from(self.area.width().max(0)) / 2.0,
+                f64::from(self.area.height().max(0)) / 2.0,
+            )
+        })
+    }
+
+    /// The colour of the captured pixel under `pointer`.
+    fn colour_at_pointer(&self, pointer: (f64, f64)) -> Option<Colour> {
+        let (fx, fy) = pixel_at(
+            pointer,
+            f64::from(self.area.width().max(1)),
+            f64::from(self.area.height().max(1)),
+            self.frame.width,
+            self.frame.height,
+        )?;
 
         self.frame.sample(fx, fy)
     }
@@ -477,14 +499,21 @@ impl State {
     /// Copy the colour under the pointer to the clipboard (or to the program
     /// `#:copy-command` names) and print it, so a script can read it too.
     fn copy_colour(&self) {
-        let Some(colour) = self.colour_at_pointer() else {
+        let Some(colour) = self.colour_at_pointer(self.pointer()) else {
             return;
         };
         let text = colour.format(self.settings.picker_format);
+        let mut copied = false;
 
         if let Some(command) = self.settings.copy_command.as_deref() {
-            copy_with(command, &text);
-        } else if let Some(display) = gdk::Display::default() {
+            copied = copy_with(command, &text);
+
+            if !copied {
+                eprintln!("auga: could not run the copy command '{command}'; using the clipboard");
+            }
+        }
+
+        if !copied && let Some(display) = gdk::Display::default() {
             display.clipboard().set_text(&text);
         }
 
@@ -522,14 +551,15 @@ impl State {
         // twice the width the surface is drawn at.
         let sx = f64::from(self.frame.width) / width;
         let sy = f64::from(self.frame.height) / height;
+        let pointer = self.pointer.unwrap_or((width / 2.0, height / 2.0));
 
         match self.mode {
-            Mode::Zoom => self.draw_zoom(cr, sx, sy),
-            Mode::Lens | Mode::Picker => self.draw_lens(cr, width, height, sx, sy),
+            Mode::Zoom => self.draw_zoom(cr, sx, sy, pointer),
+            Mode::Lens | Mode::Picker => self.draw_lens(cr, width, height, sx, sy, pointer),
         }
     }
 
-    fn draw_zoom(&self, cr: &cairo::Context, sx: f64, sy: f64) {
+    fn draw_zoom(&self, cr: &cairo::Context, sx: f64, sy: f64, pointer: (f64, f64)) {
         // Whatever the zoom uncovers at an edge is the configured background,
         // not whatever happened to be in the frame buffer.
         let background = Colour::parse(&self.settings.background).unwrap_or(Colour::BLACK);
@@ -542,12 +572,20 @@ impl State {
         );
         cr.paint().ok();
 
-        self.paint_frame(cr, self.pointer, self.pointer, sx, sy, cairo::Filter::Good);
+        self.paint_frame(cr, pointer, pointer, sx, sy, cairo::Filter::Good);
     }
 
-    fn draw_lens(&self, cr: &cairo::Context, width: f64, height: f64, sx: f64, sy: f64) {
+    fn draw_lens(
+        &self,
+        cr: &cairo::Context,
+        width: f64,
+        height: f64,
+        sx: f64,
+        sy: f64,
+        pointer: (f64, f64),
+    ) {
         let radius = f64::from(self.settings.lens_size) / 2.0;
-        let centre = self.pointer;
+        let centre = pointer;
         let filter = if self.mode == Mode::Picker {
             cairo::Filter::Nearest
         } else {
@@ -719,7 +757,7 @@ impl State {
         width: f64,
         height: f64,
     ) {
-        let Some(colour) = self.colour_at_pointer() else {
+        let Some(colour) = self.colour_at_pointer(centre) else {
             return;
         };
 
@@ -778,6 +816,77 @@ impl State {
         cr.move_to(x + 44.0, y + 27.0);
         cr.show_text(&text).ok();
     }
+}
+
+/// How much one zoom step moves the factor, by mode: the lens and the picker
+/// scale, the full-screen zoom steps by the configured increment.
+fn adjust_zoom(zoom: f64, direction: f64, mode: Mode, settings: &Settings) -> f64 {
+    match mode {
+        Mode::Lens => {
+            let factor = if direction > 0.0 { 1.25 } else { 1.0 / 1.25 };
+
+            (zoom * factor).clamp(MIN_LENS_ZOOM, MAX_LENS_ZOOM)
+        }
+        Mode::Zoom => {
+            (zoom + direction * settings.zoom_step).clamp(settings.zoom_min, settings.zoom_max)
+        }
+        Mode::Picker => {
+            let factor = if direction > 0.0 { 2.0 } else { 0.5 };
+
+            (zoom * factor).clamp(2.0, 64.0)
+        }
+    }
+}
+
+/// The capture pixel under a logical point of the surface, clamped to the
+/// capture: a pointer on the last pixel asks for a pixel the frame has.
+fn pixel_at(
+    pointer: (f64, f64),
+    area_width: f64,
+    area_height: f64,
+    frame_width: i32,
+    frame_height: i32,
+) -> Option<(i32, i32)> {
+    if frame_width <= 0
+        || frame_height <= 0
+        || area_width <= 0.0
+        || area_height <= 0.0
+        || pointer.0 < 0.0
+        || pointer.1 < 0.0
+    {
+        return None;
+    }
+
+    let x = (pointer.0 * f64::from(frame_width) / area_width)
+        .floor()
+        .clamp(0.0, f64::from(frame_width - 1));
+    let y = (pointer.1 * f64::from(frame_height) / area_height)
+        .floor()
+        .clamp(0.0, f64::from(frame_height - 1));
+
+    Some((x as i32, y as i32))
+}
+
+/// Move a logical pointer by `dx`/`dy` captured pixels: the caller asks for
+/// one pixel of the capture, and the surface is not always the capture's size.
+fn nudge_pointer(
+    pointer: (f64, f64),
+    dx: f64,
+    dy: f64,
+    area_width: f64,
+    area_height: f64,
+    frame_width: i32,
+    frame_height: i32,
+) -> (f64, f64) {
+    let area_width = area_width.max(1.0);
+    let area_height = area_height.max(1.0);
+    let sx = f64::from(frame_width.max(1)) / area_width;
+    let sy = f64::from(frame_height.max(1)) / area_height;
+
+    (
+        (pointer.0 + dx / sx).clamp(0.0, area_width),
+        (pointer.1 + dy / sy).clamp(0.0, area_height),
+    )
 }
 
 /// A rounded rectangle path.  Cairo has no `rounded_rectangle`, and every card
@@ -841,7 +950,8 @@ fn copy_with(command: &str, text: &str) -> bool {
 mod tests {
     use gtk4 as gtk;
 
-    use super::{Mode, rounded_rectangle};
+    use super::{Mode, adjust_zoom, nudge_pointer, pixel_at, rounded_rectangle};
+    use crate::settings::Settings;
 
     #[test]
     fn every_mode_has_its_own_layer_namespace() {
@@ -849,6 +959,88 @@ mod tests {
         assert_eq!(Mode::Zoom.namespace(), "auga-zoom");
         assert_eq!(Mode::Picker.namespace(), "auga-picker");
         assert_eq!(Mode::default(), Mode::Lens);
+    }
+
+    #[test]
+    fn a_zoom_step_moves_each_mode_its_own_way_and_stops_at_the_ends() {
+        let settings = Settings::default();
+
+        // The lens scales by a quarter each way.
+        assert_eq!(adjust_zoom(2.5, 1.0, Mode::Lens, &settings), 3.125);
+        assert_eq!(adjust_zoom(2.5, -1.0, Mode::Lens, &settings), 2.0);
+        assert_eq!(
+            adjust_zoom(1.3, -1.0, Mode::Lens, &settings),
+            crate::settings::MIN_LENS_ZOOM
+        );
+        assert_eq!(
+            adjust_zoom(30.0, 1.0, Mode::Lens, &settings),
+            crate::settings::MAX_LENS_ZOOM
+        );
+
+        // The full-screen zoom steps by the configured increment.
+        assert_eq!(adjust_zoom(2.0, 1.0, Mode::Zoom, &settings), 2.5);
+        assert_eq!(adjust_zoom(2.0, -1.0, Mode::Zoom, &settings), 1.5);
+        assert_eq!(adjust_zoom(1.25, -1.0, Mode::Zoom, &settings), 1.25);
+        assert_eq!(adjust_zoom(8.0, 1.0, Mode::Zoom, &settings), 8.0);
+
+        // The picker doubles and halves, kept within 2–64.
+        assert_eq!(adjust_zoom(12.0, 1.0, Mode::Picker, &settings), 24.0);
+        assert_eq!(adjust_zoom(12.0, -1.0, Mode::Picker, &settings), 6.0);
+        assert_eq!(adjust_zoom(64.0, 1.0, Mode::Picker, &settings), 64.0);
+        assert_eq!(adjust_zoom(2.0, -1.0, Mode::Picker, &settings), 2.0);
+    }
+
+    #[test]
+    fn a_logical_pointer_reads_the_capture_pixel_under_it() {
+        // A 1280x720 capture drawn at 640x360 is a HiDPI output: two capture
+        // pixels per logical one.
+        assert_eq!(pixel_at((0.0, 0.0), 640.0, 360.0, 1280, 720), Some((0, 0)));
+        assert_eq!(pixel_at((1.0, 1.0), 640.0, 360.0, 1280, 720), Some((2, 2)));
+        assert_eq!(
+            pixel_at((123.4, 56.7), 640.0, 360.0, 1280, 720),
+            Some((246, 113))
+        );
+        // A pointer on the last logical pixel asks for the last capture pixel.
+        assert_eq!(
+            pixel_at((640.0, 360.0), 640.0, 360.0, 1280, 720),
+            Some((1279, 719))
+        );
+        // A capture the size of the surface is one to one.
+        assert_eq!(
+            pixel_at((10.0, 20.0), 640.0, 360.0, 640, 360),
+            Some((10, 20))
+        );
+        // Nothing sensible for a pointer outside it or an empty capture.
+        assert_eq!(pixel_at((-1.0, 0.0), 640.0, 360.0, 1280, 720), None);
+        assert_eq!(pixel_at((0.0, 0.0), 640.0, 360.0, 0, 720), None);
+    }
+
+    #[test]
+    fn a_nudge_moves_the_pointer_exactly_one_captured_pixel() {
+        // On a HiDPI output one captured pixel is half a logical pixel.
+        let moved = nudge_pointer((100.0, 100.0), 1.0, 1.0, 640.0, 360.0, 1280, 720);
+
+        assert_eq!(moved, (100.5, 100.5));
+
+        let moved = nudge_pointer((100.0, 100.0), -1.0, -1.0, 640.0, 360.0, 1280, 720);
+
+        assert_eq!(moved, (99.5, 99.5));
+
+        // On a capture the size of the surface a nudge is one logical pixel.
+        assert_eq!(
+            nudge_pointer((100.0, 100.0), 1.0, 0.0, 640.0, 360.0, 640, 360),
+            (101.0, 100.0)
+        );
+
+        // A nudge never walks off the surface.
+        assert_eq!(
+            nudge_pointer((639.5, 359.5), 5.0, 5.0, 640.0, 360.0, 1280, 720),
+            (640.0, 360.0)
+        );
+        assert_eq!(
+            nudge_pointer((0.2, 0.2), -5.0, -5.0, 640.0, 360.0, 1280, 720),
+            (0.0, 0.0)
+        );
     }
 
     #[test]

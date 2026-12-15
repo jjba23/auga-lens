@@ -1,7 +1,0 @@
-auga (0.1.0-1) unstable; urgency=medium
-
-  * First release: the lens, the full-screen zoom, the colour picker, the key
-    HUD and the volume and brightness OSD, all on GTK4 layer-shell surfaces and
-    configured by a GNU Guile Scheme settings file that auga evaluates itself.
-
- -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 15 Dec 2026 12:00:00 +0100

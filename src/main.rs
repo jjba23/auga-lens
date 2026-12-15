@@ -22,10 +22,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use gtk::gio;
-use gtk::glib;
+use gtk::glib::prelude::*;
 use gtk::prelude::*;
 use gtk4 as gtk;
 
+use auga::control::{self, CallError};
 use auga::keyhud::{self, KeyHudSurface};
 use auga::keys;
 use auga::lens::{self, LensOverlay, Mode};
@@ -115,7 +116,14 @@ thread_local! {
     /// The hold that keeps the resident daemon running with no window up.
     static HOLD: RefCell<Option<gio::ApplicationHoldGuard>> = const { RefCell::new(None) };
     static WATCHER: RefCell<Option<levels::Watcher>> = const { RefCell::new(None) };
+    /// The control object the resident daemon exports, kept alive for as long
+    /// as the daemon runs: dropping it unregisters the interface.
+    static CONTROL: RefCell<Option<gio::RegistrationId>> = const { RefCell::new(None) };
     static KEY_LISTENER: Cell<bool> = const { Cell::new(false) };
+    /// The input devices the listener is reading, and a generation that
+    /// retires a listener whose devices a reload replaced.
+    static INPUT_DEVICES: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+    static INPUT_GENERATION: Cell<u64> = const { Cell::new(0) };
     /// The code a one-shot invocation exits with when something it asked for
     /// could not be done.
     static EXIT: Cell<u8> = const { Cell::new(0) };
@@ -151,6 +159,22 @@ fn main() -> ExitCode {
     // returns before GTK is started: it needs no display.
     if options.print_config {
         return print_config(&options);
+    }
+
+    // The verbs that have an answer ask the daemon that is already running
+    // over its control interface.  A `--osd` with no daemon to answer is a
+    // one-shot card, and falls through to the application below.
+    if let Some(command) = &options.command {
+        let answered = match command {
+            Command::Reload => Some(reload_command(&options)),
+            Command::Quit => Some(quit_command()),
+            Command::Osd(osd) => osd_command(osd),
+            _ => None,
+        };
+
+        if let Some(exit) = answered {
+            return exit;
+        }
     }
 
     // A surface that finishes lets a one-shot invocation exit, while the
@@ -344,6 +368,89 @@ where
 }
 
 // ---------------------------------------------------------------------------
+// Control
+// ---------------------------------------------------------------------------
+
+/// `auga --osd`: ask the daemon to draw the card, or answer `None` when no
+/// daemon is running so the one-shot application below draws its own.
+fn osd_command(osd: &Osd) -> Option<ExitCode> {
+    let parameters = (
+        osd.kind.name(),
+        osd.value.map_or(-1, i32::from),
+        osd.detail.clone().unwrap_or_default(),
+        osd.muted,
+    )
+        .to_variant();
+
+    match control::call("ShowOsd", Some(&parameters)) {
+        Ok(value) if control::one::<bool>(&value).unwrap_or(false) => Some(ExitCode::SUCCESS),
+        Ok(_) => {
+            eprintln!("auga: the OSD is off in this session (#:osd? #f)");
+
+            Some(ExitCode::from(1))
+        }
+        Err(CallError::NotRunning) => None,
+        Err(CallError::Other(message)) => {
+            eprintln!("auga: {message}");
+
+            Some(ExitCode::from(1))
+        }
+    }
+}
+
+/// `auga --reload`: ask the daemon to re-read its settings file and exit with
+/// the answer.  With no daemon running the named file is read here instead, so
+/// a keybinding or a script gets the same answer either way.
+fn reload_command(options: &Options) -> ExitCode {
+    match control::call("Reload", None) {
+        Ok(value) => {
+            if control::one::<bool>(&value).unwrap_or(false) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            }
+        }
+        Err(CallError::NotRunning) => {
+            let config = named_config(options);
+
+            match settings::load(&config) {
+                Ok(_) => {
+                    eprintln!(
+                        "auga: settings from {} (no daemon is running)",
+                        config.display()
+                    );
+
+                    ExitCode::SUCCESS
+                }
+                Err(message) => {
+                    eprintln!("auga: {message}");
+
+                    ExitCode::from(1)
+                }
+            }
+        }
+        Err(CallError::Other(message)) => {
+            eprintln!("auga: {message}");
+
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// `auga --quit`: stop the daemon that is running.  Nothing to stop is not an
+/// error: a script that stops a daemon it may already have stopped exits 0.
+fn quit_command() -> ExitCode {
+    match control::call("Quit", None) {
+        Ok(_) | Err(CallError::NotRunning) => ExitCode::SUCCESS,
+        Err(CallError::Other(message)) => {
+            eprintln!("auga: {message}");
+
+            ExitCode::from(1)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 
@@ -413,7 +520,16 @@ fn reload_settings() -> bool {
             true
         }
         Err(message) => {
-            report_once(&format!("{message}; keeping the previous settings"));
+            // A save of a file that was already read keeps the settings it
+            // produced; a first read that fails has nothing to keep.
+            let had_previous = SETTINGS.with(|slot| slot.borrow().is_some());
+
+            if had_previous {
+                report_once(&format!("{message}; keeping the previous settings"));
+            } else {
+                report_once(&message);
+            }
+
             apply_settings(current_settings());
 
             false
@@ -461,6 +577,11 @@ fn apply_settings(mut settings: Settings) -> bool {
     }
 
     update_watchers(&settings);
+
+    // A reload may name other input devices for the key HUD.
+    if KEY_LISTENER.get() {
+        start_key_listener(&settings);
+    }
 
     true
 }
@@ -577,10 +698,13 @@ fn activate(application: &gtk::Application) {
         None | Some(Command::KeyHud) => {
             RESIDENT.set(true);
             ensure_daemon(application, &settings);
+            export_control(application);
         }
         Some(Command::Quit) => application.quit(),
         Some(Command::Reload) => {
-            reload_settings();
+            if !reload_settings() {
+                EXIT.with(|code| code.set(1));
+            }
         }
         Some(Command::Osd(osd)) => {
             ensure_osd(application, &settings);
@@ -596,6 +720,23 @@ fn activate(application: &gtk::Application) {
     }
 
     maybe_quit(application);
+}
+
+/// Export the control interface a running daemon answers `--reload`, `--osd`
+/// and `--quit` on.  Exported once, the first time the daemon is activated.
+fn export_control(application: &gtk::Application) {
+    if CONTROL.with(|slot| slot.borrow().is_some()) {
+        return;
+    }
+
+    let quit_application = application.clone();
+    let registration = control::export(control::Control {
+        reload: Box::new(reload_settings),
+        show_osd: Box::new(osd::show),
+        quit: Box::new(move || quit_application.quit()),
+    });
+
+    CONTROL.with(|slot| *slot.borrow_mut() = registration);
 }
 
 /// The resident pieces: the OSD card, the key HUD, the keyboard reader and the
@@ -615,7 +756,7 @@ fn ensure_daemon(application: &gtk::Application, settings: &Settings) {
         KeyHudSurface::install(Some(KeyHudSurface::new(application, settings)));
     }
 
-    start_key_listener();
+    start_key_listener(settings);
     start_watchers(settings);
 
     // A daemon with no window up would otherwise exit as soon as `activate`
@@ -669,21 +810,37 @@ fn maybe_quit(application: &gtk::Application) {
     application.quit();
 }
 
-/// Start the keyboard reader once: every key press and release becomes a key
-/// HUD event on the thread that owns GTK.
-fn start_key_listener() {
-    if KEY_LISTENER.replace(true) {
+/// Start the keyboard reader: every key press and release becomes a key HUD
+/// event on the thread that owns GTK.  A reload that names other devices
+/// starts a reader for them and retires the one before, whose events are no
+/// longer the ones the settings describe.
+fn start_key_listener(settings: &Settings) {
+    let wanted = settings.input_devices.clone();
+
+    if KEY_LISTENER.get() && INPUT_DEVICES.with(|current| *current.borrow() == wanted) {
         return;
     }
 
-    match keys::listen(|event| {
-        glib::MainContext::default().invoke(move || {
-            keyhud::handle(event);
-        });
-    }) {
+    let generation = INPUT_GENERATION.get() + 1;
+
+    INPUT_GENERATION.set(generation);
+    INPUT_DEVICES.with(|current| *current.borrow_mut() = wanted.clone());
+    KEY_LISTENER.set(true);
+
+    match keys::listen(
+        move |event| {
+            auga::on_main_thread(move || {
+                if INPUT_GENERATION.get() == generation {
+                    keyhud::handle(event);
+                }
+            });
+        },
+        &wanted,
+    ) {
         Ok(count) => eprintln!("auga: key HUD listening to {count} input device(s)"),
         Err(message) => {
             KEY_LISTENER.set(false);
+            INPUT_DEVICES.with(|current| current.borrow_mut().clear());
             eprintln!("auga: {message}");
         }
     }

@@ -109,6 +109,10 @@ which compositor you use.  It needs a display and nothing else.
   client no way to see a key that was not typed into its own window.  No device
   readable is not a crash: the rest of auga runs, and a line on stderr says why
   the key HUD is off.
+- *Which keyboards it listens to*: unset reads every readable
+  `/dev/input/event*`; `#:input-devices` names one device or a list, for a
+  session whose second keyboard is a barcode scanner or a presentation clicker
+  that should not be shown.
 - *Its corner, its type size and whether it exists* are `#:key-hud-position`,
   `#:key-hud-size` and `#:key-hud?`.
 - *It never takes the keyboard*: the HUD is a layer surface with keyboard
@@ -168,7 +172,9 @@ which compositor you use.  It needs a display and nothing else.
 
 - *Single instance.*  The process is a =GApplication=: a later `auga --pick` is
   forwarded to the running daemon, so there is one key HUD, one OSD and one
-  owner of the keyboard reader.
+  owner of the keyboard reader.  The three verbs with an answer — =--reload=,
+  =--osd= and =--quit= — ask over the control interface instead, so a script
+  gets a real exit code.
 - *One-shot verbs exit when their surface is gone.*  `auga --osd volume 40`
   and `auga --pick` draw their card or overlay and leave; a bare `auga` is the
   resident daemon that stays out of the way.
@@ -513,23 +519,25 @@ Usage: auga [OPTIONS]
 | =--lens=         | Open the lens                                 | Forwarded to a running daemon            |
 | =--zoom [FACTOR]= | Open the full-screen zoom                    | =FACTOR= is 1 to 32                      |
 | =--pick=         | Open the colour picker                        | Copies on click or Enter, then closes    |
-| =--key-hud=      | Start the key HUD (and the resident daemon)   | Reads =/dev/input/event*=                 |
+| =--key-hud=      | Start the key HUD (and the resident daemon)   | Reads =/dev/input/event*=, or =#:input-devices= |
 | =--osd KIND=      | Show a card now                               | =volume=, =brightness=, =microphone=, =backlight= or any word |
 | =--osd KIND LEVEL= | The level: =0=–=100=, =mute= or =unmute=    | =auga --osd volume 40=                   |
 | =--osd KIND LEVEL DETAIL= | The level and a line under the name    | =auga --osd volume 40 AirPods=           |
-| =--reload=       | Re-read the settings file in the daemon       | The file watch does this on a save too   |
-| =--quit=         | Stop the running daemon                       |                                          |
+| =--reload=       | Re-read the settings file in the daemon       | The file watch does this on a save too; exits 1 when the file raises |
+| =--quit=         | Stop the running daemon                       | 0 when it stopped, and 0 when there was nothing to stop |
 | =--config PATH=  | Read this settings file                       | Also switches a running daemon to it     |
 | =--print-config= | Print the resolved settings and exit          | No display, no compositor, no GTK        |
 | =--style-css FILE= | Append this stylesheet                      | Beats =#:style-css= in the file          |
 | =-h=, =--help=   | The help text above                           |                                          |
 | =-V=, =--version= | =auga 0.1.0=                                  |                                          |
 
-Exit codes: =0= on success; =1= when a one-shot verb could not do what it was
-asked (the OSD is off in this session, the capture failed, the settings could
-not be read by the daemon); =2= on a usage error, and for =--print-config= when
-the settings file raises — the reason goes to stderr and nothing is printed, so
-a script can tell the two apart.
+Exit codes: =0= on success.  =1= when a verb with an answer got a no: the OSD
+is off in this session (=#:osd? #f=), the daemon's settings file raised on
+=--reload=, the capture failed, or the settings could not be read.  =--quit=
+exits 0 when there was nothing to stop, so a script may stop a daemon it is not
+sure is running.  =2= on a usage error, and for =--print-config= when the
+settings file raises — the reason goes to stderr and nothing is printed, so a
+script can tell the two apart.
 
 The application ID is =org.jointhefreeworld.auga=, and the layer surfaces use
 the namespaces =auga-osd= (the volume and brightness card), =auga-keyhud= (the
@@ -541,6 +549,34 @@ window and layer rules:
 layerrule = blur, auga-osd
 layerrule = blur, auga-keyhud
 #+end_src
+
+** The control interface
+
+The three verbs that have an answer — =--reload=, =--osd= and =--quit= — ask
+the daemon that is already running over D-Bus, at
+=org.jointhefreeworld.auga.Control= on =/org/jointhefreeworld/auga/Control=.
+A script gets a real answer, and a keybinding gets a card without starting a
+second process:
+
+#+begin_src sh
+auga --reload            # 0: the daemon read its settings; 1: the file raised
+auga --osd volume 40     # 0: a card was drawn; 1: the OSD is off in this session
+auga --quit              # 0: stopped, or there was nothing to stop
+
+gdbus call --session --dest org.jointhefreeworld.auga \
+  --object-path /org/jointhefreeworld/auga/Control \
+  --method org.jointhefreeworld.auga.Control.ShowOsd volume 40 "" false
+#+end_src
+
+| Method               | Answers                                              |
+|----------------------+------------------------------------------------------|
+| =Reload()=           | =b=: whether the settings file was read               |
+| =ShowOsd(s i s b)=   | =b=: whether a card was drawn — kind, level (=−1=: none), detail, muted |
+| =Quit()=             | nothing; stops the daemon                             |
+
+With no daemon running, =auga --osd= draws its own one-shot card, =auga
+--reload= reads the named settings file and answers 0 or 1 from that, and
+=auga --quit= is a quiet 0.
 
 * Configuration
 
@@ -599,6 +635,8 @@ The file imports the language and says what the overlays should look like:
  #:osd-timeout 1400
  #:watch-brightness? #t
  #:watch-volume? #t
+ ;; the keyboards the key HUD reads; #f is every readable /dev/input/event*
+ #:input-devices #f
  ;; programs a session may name
  #:capture-command #f
  #:copy-command #f)
@@ -647,6 +685,7 @@ nothing (=;; nothing yet=) is exactly today's defaults.
 | =#:osd-timeout=      | =1400=          | Milliseconds a card stays on screen, clamped to =200=–=10000=                 |
 | =#:watch-brightness?= | =#t=           | Follow the backlight in =/sys/class/backlight=                                |
 | =#:watch-volume?=    | =#t=            | Follow the default sink through =pactl= or =wpctl=                            |
+| =#:input-devices=    | unset           | The input devices the key HUD reads: a path or a list; unset reads every readable =/dev/input/event*= |
 | =#:capture-command=  | unset           | A program that writes a PNG to stdout; unset runs =grim=                      |
 | =#:copy-command=     | unset           | A program that receives the picked colour on stdin; unset uses the clipboard   |
 
@@ -730,6 +769,7 @@ previous settings stay in force.
 | ='grim' could not capture the screen: ...=           | Usually a session without wlr-screencopy, or =#:output= names a connector that is not there |
 | A lens over the wrong monitor                        | Set =#:output "eDP-1"= (or your connector) so the capture and the surface are the same screen |
 | =no input device is readable= on stderr              | Add your user to the =input= group (=usermod -aG input $USER=, then log out and in) |
+| =none of the input devices the settings name could be read= | =#:input-devices= names a path the user cannot read, or one that is not there |
 | The key HUD shows nothing without that line          | =#:key-hud? #f= in the settings file, or the daemon is not running |
 | No volume card when the volume moves                 | Install =pactl= (=pulseaudio-utils=) or =wpctl= (=wireplumber=); the brightness card needs neither |
 | No brightness card                                   | The machine has no =/sys/class/backlight= device this user may read |
@@ -737,6 +777,7 @@ previous settings stay in force.
 | A card is under the bar                              | Keep =#:layer 'overlay=, or raise =#:top-margin=                   |
 | The lens, zoom or picker is all black                | The capture was of another output, or =#:output= names one that is gone |
 | =--print-config= prints nothing and exits 2           | The settings file raised; the reason is on stderr                  |
+| =--reload= exits 1 while the daemon keeps running     | The daemon's settings file raised; the reason is on the daemon's stderr |
 | A save is not picked up                              | The daemon watches the file it was started with: =auga --reload= or =auga --config PATH= |
 | The picker copies a colour but the clipboard is empty | The Wayland clipboard needs the program to stay alive; with =#:copy-command "wl-copy"= the copy outlives the picker |
 
@@ -755,6 +796,26 @@ maak version        # the version this checkout would be released as
 maak version-check  # do the files that name the version agree?
 maak sync-version   # write the version source's version into its copies
 maak release [X.Y.Z] [NOTES]
+#+end_src
+
+** The headless check
+
+=scripts/headless-check.sh= runs the built program inside a headless =wlroots=
+compositor (=cage=, no GPU) over a flat backdrop with one known colour square,
+and reads the pixels back with =grim=.  It checks the OSD card and its
+one-shot exit, the lens (magnify, dim, rim, readout, Escape), the full-screen
+zoom (the three-times square and a =+= press), the picker (grid, =g=, =c=, the
+colour copied through =#:copy-command= and printed), the key HUD from a
+recorded event stream named by =#:input-devices=, and the resident daemon
+(forwarded =--osd=, live reload, re-theme, a broken save answered with exit 1
+by =--reload=, and =--quit=).  The session bus and every XDG directory are
+private to the run; nothing on the desktop it was started from is touched.
+
+It needs =cage=, =grim=, ImageMagick (=magick=), =wtype= and
+=dbus-run-session=:
+
+#+begin_src sh
+scripts/headless-check.sh
 #+end_src
 
 Two Cargo features are worth checking both ways:

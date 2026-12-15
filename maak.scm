@@ -84,7 +84,7 @@
 ;; written at, and the heading its notes sit under.  #f when the repository
 ;; keeps no notes of its own.
 (define changelog-file "NEWS.org")
-(define changelog-level "**")
+(define changelog-level "*")
 
 ;; The Debian changelog and the distribution recipe whose %changelog is a list
 ;; of releases.  #f where the repository has neither.

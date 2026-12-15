@@ -94,6 +94,9 @@
     (osd-timeout . 1400)
     (watch-brightness? . #t)
     (watch-volume? . #t)
+    ;; The input devices the key HUD reads.  `#f` is every readable
+    ;; `/dev/input/event*`; a path or a list of paths names its own.
+    (input-devices . #f)
     ;; The two external programs a session may name.
     (capture-command . #f)
     (copy-command . #f)))
@@ -171,6 +174,21 @@
   (let ((path (%optional who value)))
     (and path (auga-expand path))))
 
+;; A path or a list of paths, each with a leading `~' expanded: `#:input-devices
+;; "/dev/input/event3"' reads one keyboard, and `#f' reads every readable one.
+(define (%paths who value)
+  (define (one path)
+    (if (string? path)
+        (auga-expand path)
+        (%complain who (format #f "expects paths, not ~s" path))))
+
+  (cond ((not value) #f)
+        ((or (string? value) (symbol? value)) (list (one (%text who value))))
+        ((list? value) (map one value))
+        (else (%complain who
+                         (format #f "expects a path or a list of paths, not ~s"
+                                 value)))))
+
 ;; ---------------------------------------------------------------------------
 ;; The names every name-valued key accepts
 ;; ---------------------------------------------------------------------------
@@ -232,6 +250,8 @@
           (osd-timeout %unset)
           (watch-brightness? %unset)
           (watch-volume? %unset)
+          ;; The input devices the key HUD reads.
+          (input-devices %unset)
           ;; The two external programs a session may name.
           (capture-command %unset)
           (copy-command %unset)
@@ -297,6 +317,8 @@
                                                        watch-brightness?)))
               (cons 'watch-volume? (%boolean "watch-volume?"
                                              (pick 'watch-volume? watch-volume?)))
+              (cons 'input-devices (%paths "input-devices"
+                                           (pick 'input-devices input-devices)))
               (cons 'capture-command (%optional "capture-command"
                                                 (pick 'capture-command
                                                       capture-command)))

@@ -93,7 +93,3 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/auga
 
 %changelog
-* Mon Dec 15 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.0
-- Initial package: the lens, the full-screen zoom, the colour picker, the key
-  HUD and the volume and brightness OSD, configured by a GNU Guile Scheme
-  settings file evaluated in-process with libguile.

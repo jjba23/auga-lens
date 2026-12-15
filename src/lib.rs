@@ -21,6 +21,7 @@ use gtk4 as gtk;
 
 pub mod capture;
 pub mod colour;
+pub mod control;
 #[cfg(feature = "guile")]
 pub mod guile;
 pub mod keyhud;
@@ -223,6 +224,18 @@ thread_local! {
 
 pub fn set_idle_hook(hook: impl Fn() + 'static) {
     IDLE_HOOK.with(|slot| *slot.borrow_mut() = Some(Rc::new(hook)));
+}
+
+/// Hand `callback` to the main loop from any thread.
+///
+/// [`gtk::glib::MainContext::invoke`] may run its closure directly when the
+/// main context has no owner — before the loop starts iterating, or between
+/// two of its turns — which would run GTK on the thread that called it.  An
+/// idle source always waits for the loop's own thread, so a key event read on
+/// a reader thread and a volume read on the watcher thread reach the surfaces
+/// from the one thread that may touch them.
+pub fn on_main_thread(callback: impl FnOnce() + Send + 'static) {
+    let _ = gtk::glib::idle_add_once(callback);
 }
 
 /// Tell the program a surface has finished.  Called from the main thread only.
