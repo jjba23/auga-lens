@@ -10,6 +10,10 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 * Unreleased
 
+Nothing yet. This is where the next release's entries will go.
+
+* v0.2.0 (2026-12-15)
+
 ** Changed
 
 - *The project is now AugaLens.*  The repository, the binary, the crate and
@@ -38,6 +42,21 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
   There is no compatibility layer for the old names: a keybinding, a settings
   file, a stylesheet or a compositor rule written for =auga= needs updating.
   The settings keys (=#:radius=, =#:material=, ...) themselves did not change.
+
+** Verified
+
+- =cargo fmt --all --check=, =cargo clippy --offline --all-targets -- -D
+  warnings= in the four feature combinations, and =cargo test --offline
+  --locked= on this tree: 48 library tests, 4 command-line tests and the
+  harness-less =config= test (=auga-lens config: ok=).
+- =scripts/headless-check.sh= passes 50 assertions in a headless =cage=
+  session with the renamed binary, module and stylesheet classes;
+  =scripts/install.sh= stages the renamed binary, module, documents, logo and
+  licence under a temporary =--destdir=; =scripts/release.sh check= and
+  =maak version-check= agree on the version.
+- =org-lint= reports no issues on =README.org= and =NEWS.org=, and the demo
+  GIF was recorded again on the live niri session with the AugaLens backdrop
+  (11 stages, 900×600, 64 colours).
 
 * v0.1.2 (2026-12-15)
 

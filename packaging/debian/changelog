@@ -1,6 +1,0 @@
-auga-lens (0.1.2-1) unstable; urgency=medium
-
-  * AugaLens 0.1.2 brings the frosted glass card: #:material 'glass draws the card with a wash, a lit rim and a brighter border, #:border-width sizes its border, #:shadow? draws a soft drop shadow inside its own surface, and colours are CSS values whose alpha #:opacity multiplies.  The OSD card now sits at bottom-center and the key HUD at bottom-right by default.  scripts/record-demo.scm records assets/auga-lens-demo.gif from the program itself in a live Wayland session, the GIF opens the README, and the README documents the compositor blur rules for the auga-lens-osd and auga-lens-keyhud layer namespaces.
-
- -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 15 Dec 2026 12:52:32 +0100
-
