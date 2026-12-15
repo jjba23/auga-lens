@@ -13,7 +13,7 @@
 # `./xbps-src pkg auga-lens`.  The checksum below is GitHub's immutable tag archive
 # for the version above, which is what `xgensum -i auga-lens` reads.
 pkgname=auga-lens
-version=0.1.2
+version=0.2.0
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"

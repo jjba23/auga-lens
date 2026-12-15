@@ -15,7 +15,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "auga-lens";
-  version = "0.1.2";
+  version = "0.2.0";
 
   src = lib.cleanSourceWith {
     src = ./.;

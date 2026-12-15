@@ -16,7 +16,7 @@
 #
 
 Name:           auga-lens
-Version:        0.1.2
+Version:        0.2.0
 Release:        0
 Summary:        Magnifier, colour picker, key HUD and OSD in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -93,3 +93,5 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/auga-lens
 
 %changelog
+* Tue Dec 15 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.2.0
+- auga-lens 0.2.0 is the AugaLens release: the repository, command, crate, Scheme module, config path, application id and D-Bus interface, layer namespaces, stylesheet classes and assets are renamed from auga to auga-lens (AugaLens in prose).  The command is auga-lens, the settings language is (auga-lens config), settings live in $XDG_CONFIG_HOME/auga-lens/settings.scm, the application id is org.jointhefreeworld.augalens, the layer namespaces are auga-lens-osd, auga-lens-keyhud, auga-lens-magnifier, auga-lens-zoom and auga-lens-picker, and the GitHub repository is github.com/jjba23/auga-lens.  There is no compatibility layer for the old names; the settings keys themselves did not change.  The demo GIF was recorded again with the AugaLens backdrop, and the docs, packaging recipes, Nix and Guix files and scripts follow the rename.
