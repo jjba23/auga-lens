@@ -12,6 +12,12 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 Nothing yet. This is where the next release's entries will go.
 
+* v0.3.0 (2027-01-02)
+
+** Changed
+
+- Guix fixes.  manifest.scm and guix.scm name wayland and util-linux without importing the modules that define them, (gnu packages freedesktop) and (gnu packages linux), so both files stopped at an unbound variable before a single derivation was made; with the imports in place, guix shell -m manifest.scm and guix build -f guix.scm evaluate again, and the crate builds against GTK 4.22, gtk4-layer-shell 1.3 and Guile 3.0 out of that manifest.  Nothing in the binary, the settings language, the command line or the settings keys changed.
+
 * v0.2.0 (2026-12-15)
 
 ** Changed
