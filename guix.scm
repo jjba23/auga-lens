@@ -10,6 +10,7 @@
              (guix build-system cargo)
              ((guix licenses)
               #:prefix license:)
+             (gnu packages freedesktop)
              (gnu packages guile)
              (gnu packages gtk)
              (gnu packages pkg-config))
