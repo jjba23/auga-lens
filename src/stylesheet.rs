@@ -206,6 +206,13 @@ pub fn css(settings: &Settings) -> String {
             "opacity: 0.92;".to_owned(),
         ],
     );
+    // A now-playing card has no level bar, so the play state is what wears the
+    // accent: the icon says "playing" in the one colour the desktop asked for.
+    rule(
+        &mut css,
+        ".auga-lens-osd-media .auga-lens-osd-icon",
+        &[format!("color: {accent_css};"), "opacity: 1;".to_owned()],
+    );
     rule(
         &mut css,
         ".auga-lens-osd-monogram",
@@ -377,6 +384,7 @@ mod tests {
             "auga-lens-card",
             "auga-lens-osd",
             "auga-lens-osd-icon",
+            "auga-lens-osd-media",
             "auga-lens-osd-bar",
             "auga-lens-osd-bar-fill",
             "auga-lens-osd-value",

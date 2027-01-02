@@ -96,6 +96,8 @@ fn main() {
  #:osd-timeout 2000
  #:watch-brightness? #f
  #:watch-volume? #f
+ #:watch-media? #f
+ #:media-player "spotify"
  #:input-devices (list "/dev/input/event3" "/dev/input/event7")
  #:capture-command "wayshot"
  #:copy-command "wl-copy")
@@ -148,6 +150,8 @@ fn main() {
     assert_eq!(settings.osd_timeout, 2000);
     assert!(!settings.watch_brightness);
     assert!(!settings.watch_volume);
+    assert!(!settings.watch_media);
+    assert_eq!(settings.media_player.as_deref(), Some("spotify"));
     assert_eq!(
         settings.input_devices,
         vec![
@@ -354,6 +358,8 @@ fn main() {
     assert!(output.contains("key-hud: false"), "{output}");
     assert!(output.contains("key-hud-position: top-left"), "{output}");
     assert!(output.contains("osd-position: bottom-left"), "{output}");
+    assert!(output.contains("watch-media: false"), "{output}");
+    assert!(output.contains("media-player: spotify"), "{output}");
     assert!(output.contains("picker-format: rgb"), "{output}");
     assert!(output.contains("material: glass"), "{output}");
     assert!(output.contains("border-width: 3"), "{output}");
@@ -392,6 +398,8 @@ fn main() {
         "{output}"
     );
     assert!(output.contains("osd-position: bottom-center"), "{output}");
+    assert!(output.contains("watch-media: true"), "{output}");
+    assert!(output.contains("media-player: -"), "{output}");
 
     // The Scheme the language lives in is never the working directory.
     for path in settings::scheme_paths() {

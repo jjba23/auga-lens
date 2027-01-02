@@ -103,6 +103,11 @@
     (osd-timeout . 1400)
     (watch-brightness? . #t)
     (watch-volume? . #t)
+    ;; The card the session's media player asks for: the track that is playing
+    ;; is followed over MPRIS on the session bus, and `#:media-player` names the
+    ;; one player to follow when the session has more than one.
+    (watch-media? . #t)
+    (media-player . #f)
     ;; The input devices the key HUD reads.  `#f` is every readable
     ;; `/dev/input/event*`; a path or a list of paths names its own.
     (input-devices . #f)
@@ -264,6 +269,9 @@
           (osd-timeout %unset)
           (watch-brightness? %unset)
           (watch-volume? %unset)
+          ;; What the session's media player is doing, over MPRIS.
+          (watch-media? %unset)
+          (media-player %unset)
           ;; The input devices the key HUD reads.
           (input-devices %unset)
           ;; The two external programs a session may name.
@@ -335,6 +343,10 @@
                                                        watch-brightness?)))
               (cons 'watch-volume? (%boolean "watch-volume?"
                                              (pick 'watch-volume? watch-volume?)))
+              (cons 'watch-media? (%boolean "watch-media?"
+                                            (pick 'watch-media? watch-media?)))
+              (cons 'media-player (%optional "media-player"
+                                             (pick 'media-player media-player)))
               (cons 'input-devices (%paths "input-devices"
                                            (pick 'input-devices input-devices)))
               (cons 'capture-command (%optional "capture-command"

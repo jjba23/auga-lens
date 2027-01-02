@@ -7,10 +7,10 @@
 //!
 //! AugaLens is one program with four faces: a magnifying lens that follows the
 //! pointer, a full-screen zoom, a colour picker with a magnified pixel grid,
-//! and the two cards the session draws on its own — a HUD for the keys being
-//! pressed and the volume and brightness OSD.  It reads its own
-//! Scheme settings with libguile, and has no dependency on a shell or a bar
-//! crate.
+//! and the cards the session draws on its own — a HUD for the keys being
+//! pressed, and an OSD for the volume, the brightness and the track that is
+//! playing.  It reads its own Scheme settings with libguile, and has no
+//! dependency on a shell or a bar crate.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -28,6 +28,7 @@ pub mod keyhud;
 pub mod keys;
 pub mod lens;
 pub mod levels;
+pub mod media;
 pub mod osd;
 pub mod settings;
 pub mod stylesheet;

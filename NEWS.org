@@ -12,6 +12,77 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 Nothing yet. This is where the next release's entries will go.
 
+* v0.4.0 (2027-01-02)
+
+** Added
+
+- *The now-playing card.*  The OSD is no longer only the volume and the
+  brightness: the resident daemon watches the session's MPRIS player over D-Bus
+  and draws a card when the track or the play state changes.  The card carries
+  the play triangle or the pause bars in the accent colour, the title where a
+  level would be, =Now Playing= under it, and the artists and album in one line
+  under the name.  It is read with GIO — the D-Bus client GTK already brings —
+  so there is no =playerctl= to install, no media library to link and nothing
+  new in the dependency list.
+
+  Like the other watchers, only a change is drawn: what was playing when the
+  daemon started is noted, and a player that repeats its own metadata draws
+  nothing.  A session with more than one player is followed by the one that is
+  *playing*, or by the one =#:media-player= names; =#:watch-media? #f= turns the
+  watcher off on its own, and the card is still drawn by hand with
+  =auga-lens --osd media=, which asks the player what is on right now (or says
+  nothing is playing).
+
+- *A media card has a look of its own in the stylesheet.*  The card is drawn in
+  the =.auga-lens-osd-media= class with its icon in =#:accent= — there is no
+  level bar on a track — and the title in the big line is ellipsized at 22
+  characters, so a player that calls a song something long does not widen the
+  card out of the corner it was anchored to.
+
+** Changed
+
+- *The headless check writes its settings files the way an editor saves.*  The
+  check used to truncate a file and write it in place; a daemon watching that
+  path could read the empty file in the instant between the two, and an empty
+  file is — by design — the defaults.  The files are now written beside
+  themselves and renamed into place.  The check also waits for the brightness
+  card it asked for to time out before it reads the pixels back for the key
+  HUD, which is drawn in the same colour and lands in the same place under
+  =cage=.  Both of these made the check fail on a machine faster than the one
+  it was written on, and neither was a fault in the program.
+
+- *The version badge and the version in the README's examples* say 0.4.0.  The
+  badge is a file named for the version and the release task does not rename
+  it, so it is written by hand with the rest of the docs.
+
+** Verified
+
+- =cargo fmt --all --check=, =cargo clippy --all-targets --locked -- -D
+  warnings= and =cargo test --locked=: 55 library tests (7 of them new — the
+  MPRIS play states and their names, =xesam:= metadata read into a card, a
+  track that names no artist falling back to its album and then to the player,
+  a player with no title having no card, several artists on one line, and a
+  media card's state, title, detail, icon and absent level), 4 command-line
+  tests and the harness-less =config= test, which now also covers
+  =#:watch-media?= and =#:media-player= in a complete file, in the defaults and
+  in =--print-config=.
+
+- *The headless check, against a real layer-shell compositor with no GPU*:
+  =scripts/headless-check.sh= passed 58 assertions (8 of them new) in a
+  headless =cage= session.  A fake MPRIS player on the private session bus
+  changes its track and the daemon draws the card; the same track announced
+  again draws nothing; a pause draws the card again; a forwarded =--osd media=
+  draws the now-playing card; and the card that is drawn has its accent colour
+  and its text where the check reads the pixels back with =grim=.
+
+- *What that check does not cover*: the player it talks to is a fake one on a
+  private session bus, so what is verified is the MPRIS protocol path — name
+  discovery, =GetAll= on =org.freedesktop.DBus.Properties=, the
+  =PropertiesChanged= subscription and the comparison that decides whether a
+  card is worth drawing.  A real player (Spotify, Firefox, mpv) on a desktop
+  session, and the card under a compositor other than =cage=, were not run for
+  this release.
+
 * v0.3.0 (2027-01-02)
 
 ** Changed

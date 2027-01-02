@@ -7,10 +7,10 @@
 //!
 //! The process is a single-instance GApplication.  A bare `auga-lens` is the
 //! resident daemon: it listens to the keyboard for the key HUD, watches the
-//! backlight and the default sink for the volume and brightness OSD, and stays
-//! out of the way otherwise.  Every other verb — `--lens`, `--zoom`, `--pick`,
-//! `--osd`, `--reload` — is forwarded to the daemon that is already running, or
-//! starts a one-shot process that exits when its surface is gone.
+//! backlight, the default sink and the session's MPRIS player for the OSD, and
+//! stays out of the way otherwise.  Every other verb — `--lens`, `--zoom`,
+//! `--pick`, `--osd`, `--reload` — is forwarded to the daemon that is already
+//! running, or starts a one-shot process that exits when its surface is gone.
 //!
 //! The program configures itself: libguile evaluates
 //! `$XDG_CONFIG_HOME/auga-lens/settings.scm` (or `--config PATH`), a save is picked
@@ -31,6 +31,7 @@ use auga_lens::keyhud::{self, KeyHudSurface};
 use auga_lens::keys;
 use auga_lens::lens::{self, LensOverlay, Mode};
 use auga_lens::levels;
+use auga_lens::media;
 use auga_lens::osd::{self, Osd, OsdSurface};
 use auga_lens::settings::{self, Settings};
 use auga_lens::{VERSION, stylesheet};
@@ -48,8 +49,9 @@ Usage: auga-lens [OPTIONS]
   --key-hud            Start the key HUD, which shows the keys you press
   --osd KIND [LEVEL] [DETAIL]
                        Show a volume/brightness card now.  KIND is volume,
-                       brightness, microphone, backlight or any word; LEVEL is
-                       0-100, mute or unmute; DETAIL is a line under the name
+                       brightness, microphone, backlight, media (the track
+                       that is playing) or any word; LEVEL is 0-100, mute or
+                       unmute; DETAIL is a line under the name
   --reload             Re-read the settings file in the running daemon
   --quit               Stop the daemon that is already running
 
@@ -60,10 +62,11 @@ Usage: auga-lens [OPTIONS]
   -h, --help           Show this help
   -V, --version        Show the version
 
-A bare `auga-lens` is the resident daemon: it draws the key HUD and the volume and
-brightness card from the backlight and the default sink.  The interactive
-overlay takes one capture with `grim` when it opens; a session without grim
-names its own capture program with #:capture-command.
+A bare `auga-lens` is the resident daemon: it draws the key HUD, the volume and
+brightness card from the backlight and the default sink, and the now-playing
+card from the session's MPRIS player.  The interactive overlay takes one
+capture with `grim` when it opens; a session without grim names its own capture
+program with #:capture-command.
 
 While the lens, the zoom or the picker is open:
   Escape, q            close it
@@ -116,6 +119,9 @@ thread_local! {
     /// The hold that keeps the resident daemon running with no window up.
     static HOLD: RefCell<Option<gio::ApplicationHoldGuard>> = const { RefCell::new(None) };
     static WATCHER: RefCell<Option<levels::Watcher>> = const { RefCell::new(None) };
+    /// The session's media player, watched over MPRIS.  The resident daemon
+    /// owns it; a one-shot `--osd media` asks the bus itself and exits.
+    static MEDIA_WATCHER: RefCell<Option<media::Watcher>> = const { RefCell::new(None) };
     /// Whether this process is the resident daemon: a save only starts or
     /// retires the key reader while one is running.
     static DAEMON: Cell<bool> = const { Cell::new(false) };
@@ -893,8 +899,8 @@ fn start_key_listener(settings: &Settings) {
     }
 }
 
-/// Start the brightness and volume watchers once, and turn them on or off as
-/// the settings ask on every reload.
+/// Start the brightness, volume and media watchers once, and turn them on or
+/// off as the settings ask on every reload.
 fn start_watchers(settings: &Settings) {
     if WATCHER.with(|slot| slot.borrow().is_some()) {
         update_watchers(settings);
@@ -913,6 +919,18 @@ fn start_watchers(settings: &Settings) {
     );
 
     WATCHER.with(|slot| *slot.borrow_mut() = Some(watcher));
+
+    // The media watcher follows the session bus, so a session without one gets
+    // a watcher that never fires and the rest of AugaLens none the wiser.
+    let media = media::watch(
+        |now| {
+            let _ = osd::show(Osd::from_now_playing(&now));
+        },
+        settings.osd && settings.watch_media,
+        settings.media_player.clone(),
+    );
+
+    MEDIA_WATCHER.with(|slot| *slot.borrow_mut() = Some(media));
 }
 
 fn update_watchers(settings: &Settings) {
@@ -922,6 +940,13 @@ fn update_watchers(settings: &Settings) {
                 settings.osd && settings.watch_brightness,
                 settings.osd && settings.watch_volume,
             );
+        }
+    });
+
+    MEDIA_WATCHER.with(|slot| {
+        if let Some(watcher) = slot.borrow().as_ref() {
+            watcher.set_enabled(settings.osd && settings.watch_media);
+            watcher.set_player(settings.media_player.clone());
         }
     });
 }

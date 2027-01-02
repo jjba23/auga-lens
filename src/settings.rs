@@ -80,6 +80,11 @@ pub struct Settings {
     pub osd_timeout: i32,
     pub watch_brightness: bool,
     pub watch_volume: bool,
+    /// Follow the session's MPRIS player, and draw a card when the track or
+    /// the play state changes.
+    pub watch_media: bool,
+    /// The player to follow (`"spotify"`); unset follows whichever one plays.
+    pub media_player: Option<String>,
     /// The input devices the key HUD reads; empty reads every readable
     /// `/dev/input/event*`.
     pub input_devices: Vec<PathBuf>,
@@ -132,6 +137,8 @@ impl Default for Settings {
             osd_timeout: 1400,
             watch_brightness: true,
             watch_volume: true,
+            watch_media: true,
+            media_player: None,
             input_devices: Vec::new(),
             capture_command: None,
             copy_command: None,
@@ -247,6 +254,8 @@ impl Settings {
              osd-timeout: {osd_timeout}\n\
              watch-brightness: {watch_brightness}\n\
              watch-volume: {watch_volume}\n\
+             watch-media: {watch_media}\n\
+             media-player: {media_player}\n\
              input-devices: {input_devices}\n\
              capture-command: {capture_command}\n\
              copy-command: {copy_command}\n",
@@ -290,6 +299,8 @@ impl Settings {
             osd_timeout = self.osd_timeout,
             watch_brightness = flag(self.watch_brightness),
             watch_volume = flag(self.watch_volume),
+            watch_media = flag(self.watch_media),
+            media_player = show(&self.media_player),
             input_devices = if self.input_devices.is_empty() {
                 "-".to_owned()
             } else {
@@ -497,6 +508,12 @@ pub fn from_alist(entries: &[(String, crate::guile::SchemeValue)]) -> Settings {
                     settings.watch_volume = enabled;
                 }
             }
+            "watch-media?" => {
+                if let Some(enabled) = flag(value) {
+                    settings.watch_media = enabled;
+                }
+            }
+            "media-player" => settings.media_player = text(value),
             "input-devices" => settings.input_devices = path_list(value),
             "capture-command" => settings.capture_command = text(value),
             "copy-command" => settings.copy_command = text(value),
