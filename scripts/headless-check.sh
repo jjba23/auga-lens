@@ -23,11 +23,16 @@
 #     HUD, hides it when a save turns the HUD off, answers a forwarded --osd,
 #     re-themes on a save, refuses a broken save with --reload exiting 1, and
 #     stops on --quit
+#   - the now-playing card: a fake MPRIS player on the private session bus
+#     changes a track, and the daemon watching it draws the card; the same
+#     track announced again draws nothing; a forwarded --osd media and a
+#     player that pauses both draw a card
 #
-# Needs cage, grim, ImageMagick (magick), wtype and dbus-run-session, a display
-# with layer-shell support (cage is the one here), and a built binary.  The
-# session bus and every XDG directory are private to the run, so nothing on
-# the desktop this was started from is touched.
+# Needs cage, grim, ImageMagick (magick), wtype, dbus-run-session and python3
+# with its dbus module (the fake player), a display with layer-shell support
+# (cage is the one here), and a built binary.  The session bus and every XDG
+# directory are private to the run, so nothing on the desktop this was started
+# from is touched.
 #
 # cage is a kiosk compositor: it places a layer surface at the top-left of the
 # output whatever its anchors and margins say.  The pixels below are therefore
@@ -74,7 +79,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-for tool in cage grim magick wtype dbus-run-session; do
+for tool in cage grim magick wtype dbus-run-session python3; do
   command -v "$tool" >/dev/null 2>&1 || {
     printf 'headless-check: %s is missing\n' "$tool" >&2
     exit 2
@@ -94,10 +99,14 @@ binary=$root/target/debug/auga-lens
 work=$(mktemp -d)
 cage_pid=
 daemon_pid=
+player_pid=
 
 cleanup() {
   if [[ -n "$daemon_pid" ]]; then
     kill "$daemon_pid" 2>/dev/null || true
+  fi
+  if [[ -n "$player_pid" ]]; then
+    kill "$player_pid" 2>/dev/null || true
   fi
   if [[ -n "$cage_pid" ]]; then
     # cage does not let go of its child on SIGTERM, and its child sleeps: take
@@ -150,10 +159,10 @@ magick -size 1280x720 xc:'#202733' -fill '#ffd166' \
 
 # A solid card colour and a solid accent make the cards findable by colour:
 # #123456 is the card, #ff00ff the accent bar, modifier pills and rim.
-write_settings() { # FILE INPUT_DEVICES [ACCENT] [KEY_HUD] [OUTPUT] [STYLE_CSS]
+write_settings() { # FILE INPUT_DEVICES [ACCENT] [KEY_HUD] [OUTPUT] [STYLE_CSS] [MPRIS_PLAYER]
   local file=$1 devices=$2 accent=${3:-"#ff00ff"} keyhud=${4:-"#t"}
-  local output=${5:-} stylesheet=${6:-}
-  local newline=$'\n' extra=""
+  local output=${5:-} stylesheet=${6:-} mpris=${7:-}
+  local newline=$'\n' extra="" watching="#f"
 
   if [[ -n "$output" ]]; then
     extra+=" #:output \"$output\"$newline"
@@ -163,7 +172,17 @@ write_settings() { # FILE INPUT_DEVICES [ACCENT] [KEY_HUD] [OUTPUT] [STYLE_CSS]
     extra+=" #:style-css \"$stylesheet\"$newline"
   fi
 
-  cat >"$file" <<SCHEME
+  # Follow one player of the check's own, so a player the machine running the
+  # check happens to have on the bus is not the one the cards are about.
+  if [[ -n "$mpris" ]]; then
+    watching="#t"
+    extra+=" #:media-player \"$mpris\"$newline"
+  fi
+
+  # A settings file is written beside itself and renamed into place, the way an
+  # editor saves: the watch must never see the empty file a truncating write
+  # leaves for a moment, because an empty file is - by design - the defaults.
+  cat >"$file.tmp" <<SCHEME
 (use-modules (auga-lens config))
 (auga-lens!
  #:foreground "#ffffff"
@@ -182,6 +201,7 @@ write_settings() { # FILE INPUT_DEVICES [ACCENT] [KEY_HUD] [OUTPUT] [STYLE_CSS]
  #:key-hud-timeout 1600
  #:watch-brightness? #f
  #:watch-volume? #f
+ #:watch-media? $watching
  #:lens-size 220
  #:lens-zoom 3
  #:lens-shape 'circle
@@ -198,6 +218,7 @@ write_settings() { # FILE INPUT_DEVICES [ACCENT] [KEY_HUD] [OUTPUT] [STYLE_CSS]
  #:copy-command "$work/copy.sh"$extra
  #:input-devices "$devices")
 SCHEME
+  mv "$file.tmp" "$file"
 }
 
 cat >"$work/copy.sh" <<'SH'
@@ -479,7 +500,7 @@ ok "the daemon read its settings and its named input device"
 
 # A save that turns the HUD off hides it: the file is watched.
 sed 's/#:key-hud? #t/#:key-hud? #f/' "$settings" >"$work/settings.tmp"
-cat "$work/settings.tmp" >"$settings"
+mv "$work/settings.tmp" "$settings"
 for i in $(seq 1 25); do
   [[ "$(grep -c "auga-lens: settings from" "$work/daemon.err")" -ge 2 ]] && break
   sleep 0.2
@@ -502,7 +523,7 @@ ok "the forwarded card has its accent bar"
 # A save that changes the accent re-themes the running daemon: the next card
 # is drawn in the new colour and not the old one.
 sed -e 's/#:accent "#ff00ff"/#:accent "#00ff00"/' "$settings" >"$work/settings.tmp"
-cat "$work/settings.tmp" >"$settings"
+mv "$work/settings.tmp" "$settings"
 for i in $(seq 1 25); do
   [[ "$(grep -c "auga-lens: settings from" "$work/daemon.err")" -ge 3 ]] && break
   sleep 0.2
@@ -526,7 +547,7 @@ ok "a save re-themes the daemon: the card wears the new accent"
 
 # A save that raises is reported, --reload exits 1, and the daemon stays.
 printf '(use-modules (auga-lens config))\n(auga-lens! #:lens-shape (list\n' >"$work/broken.tmp"
-cat "$work/broken.tmp" >"$settings"
+mv "$work/broken.tmp" "$settings"
 sleep 0.6
 kill -0 "$daemon_pid" 2>/dev/null || fail "the daemon died on a broken save"
 rc=0
@@ -551,6 +572,170 @@ ok "--reload succeeds once the settings are valid again"
 "$binary" --quit >/dev/null 2>&1 || fail "--quit exited non-zero"
 wait_gone "$daemon_pid" "the daemon stops on --quit" 40
 daemon_pid=
+
+# ---- The now-playing card ---------------------------------------------------
+
+# A fake MPRIS player on the private session bus: it owns a name under
+# org.mpris.MediaPlayer2, exports the player interface at
+# /org/mpris/MediaPlayer2, and takes one `title|artist|album|PlaybackStatus`
+# line on stdin per change, announcing it the way a real player does.
+cat >"$work/player.py" <<'PY'
+import sys
+
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import GLib
+
+PLAYER = "/org/mpris/MediaPlayer2"
+IFACE = "org.mpris.MediaPlayer2.Player"
+
+
+class Player(dbus.service.Object):
+    def __init__(self, bus_name):
+        super().__init__(bus_name, PLAYER)
+        self.track("First Song", "First Artist", "First Album", "Playing")
+
+    def track(self, title, artist, album, status):
+        self.status = dbus.String(status)
+        self.metadata = dbus.Dictionary(
+            {
+                "mpris:trackid": dbus.ObjectPath("/org/mpris/MediaPlayer2/Track/1"),
+                "xesam:title": dbus.String(title),
+                "xesam:artist": dbus.Array([artist], signature="s"),
+                "xesam:album": dbus.String(album),
+            },
+            signature="sv",
+        )
+
+    @dbus.service.method(
+        "org.freedesktop.DBus.Properties", in_signature="s", out_signature="a{sv}"
+    )
+    def GetAll(self, interface):
+        return dbus.Dictionary(
+            {"PlaybackStatus": self.status, "Metadata": self.metadata}, signature="sv"
+        )
+
+    @dbus.service.method(
+        "org.freedesktop.DBus.Properties", in_signature="ss", out_signature="v"
+    )
+    def Get(self, interface, prop):
+        return self.GetAll(interface)[prop]
+
+    @dbus.service.signal("org.freedesktop.DBus.Properties", signature="sa{sv}as")
+    def PropertiesChanged(self, interface, changed, invalidated):
+        pass
+
+    def announce(self):
+        self.PropertiesChanged(
+            IFACE,
+            dbus.Dictionary(
+                {"Metadata": self.metadata, "PlaybackStatus": self.status},
+                signature="sv",
+            ),
+            dbus.Array([], signature="s"),
+        )
+
+
+def main():
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SessionBus()
+    name = dbus.service.BusName("org.mpris.MediaPlayer2.auga-lens-check", bus)
+    player = Player(name)
+    print("ready", flush=True)
+
+    def on_line(channel, condition):
+        line = channel.readline()
+        if not line:
+            loop.quit()
+            return False
+        fields = (line.rstrip("\n").split("|") + ["", "", "", ""])[:4]
+        player.track(*fields)
+        player.announce()
+        return True
+
+    channel = GLib.IOChannel.unix_new(sys.stdin.fileno())
+    GLib.io_add_watch(
+        channel, GLib.IO_IN | GLib.IO_HUP, lambda ch, cond: on_line(ch, cond)
+    )
+    loop = GLib.MainLoop()
+    loop.run()
+
+
+main()
+PY
+
+mkfifo "$work/player.fifo"
+exec 3<>"$work/player.fifo"
+python3 "$work/player.py" <>"$work/player.fifo" >"$work/player.out" 2>"$work/player.err" &
+player_pid=$!
+
+for i in $(seq 1 25); do
+  grep -q ready "$work/player.out" 2>/dev/null && break
+  sleep 0.2
+done
+grep -q ready "$work/player.out" ||
+  fail "the fake MPRIS player did not start: $(tail -n 3 "$work/player.err")"
+ok "the fake MPRIS player owns org.mpris.MediaPlayer2.auga-lens-check"
+
+write_settings "$work/media-settings.scm" "$work/keys.events" "#ff00ff" "#f" "" "" "auga-lens-check"
+"$binary" --config "$work/media-settings.scm" >"$work/media.out" 2>"$work/media.err" &
+daemon_pid=$!
+for i in $(seq 1 25); do
+  grep -q "auga-lens: settings from" "$work/media.err" && break
+  sleep 0.2
+done
+grep -q "auga-lens: settings from" "$work/media.err" ||
+  fail "the daemon did not start on the media settings"
+
+# The track the player started on is noted, not drawn: the card is for a
+# change.  A new track is a change.
+printf 'Second Song|Test Artist|Test Album|Playing\n' >&3
+wait_colour "$work/media-card.png" 123456 20000 "the daemon draws a card when the track changes"
+[[ "$(colour_count "$work/media-card.png" FF00FF)" -ge 100 ]] ||
+  fail "the now-playing card has no accent bar"
+ok "the now-playing card has its accent bar"
+[[ "$(colour_count "$work/media-card.png" FFFFFF)" -ge 60 ]] ||
+  fail "the now-playing card has no text"
+ok "the now-playing card prints the track"
+
+# Wait for the card to time out before the next change.
+for i in $(seq 1 30); do
+  grim "$work/media-gone.png" 2>/dev/null || true
+  [[ "$(colour_count "$work/media-gone.png" 123456)" -eq 0 ]] && break
+  sleep 0.2
+done
+
+# The same track announced again is not a change, and draws nothing: a player
+# that repeats its metadata is not news.
+printf 'Second Song|Test Artist|Test Album|Playing\n' >&3
+sleep 1.2
+grim "$work/media-same.png" 2>/dev/null || true
+[[ "$(colour_count "$work/media-same.png" 123456)" -eq 0 ]] ||
+  fail "the same track announced again drew a card"
+ok "the same track announced again draws nothing"
+
+# A paused player is a change too: the card comes back with the play state.
+printf 'Second Song|Test Artist|Test Album|Paused\n' >&3
+wait_colour "$work/media-paused.png" 123456 20000 "a pause draws the card again"
+
+# And a bare --osd media asks the player what is on: the card is the track,
+# not a card of its own kind.
+for i in $(seq 1 30); do
+  grim "$work/media-gone2.png" 2>/dev/null || true
+  [[ "$(colour_count "$work/media-gone2.png" 123456)" -eq 0 ]] && break
+  sleep 0.2
+done
+"$binary" --osd media >"$work/media-now.out" 2>"$work/media-now.err" ||
+  fail "the forwarded --osd media exited non-zero"
+wait_colour "$work/media-now.png" 123456 20000 "a forwarded --osd media draws the now-playing card"
+
+"$binary" --quit >/dev/null 2>&1 || fail "--quit exited non-zero"
+wait_gone "$daemon_pid" "the media daemon stops on --quit" 40
+daemon_pid=
+kill "$player_pid" 2>/dev/null || true
+player_pid=
+exec 3>&-
 
 # ---- Smart settings: a stylesheet that appears, and a save of it ------------
 
@@ -605,13 +790,22 @@ ok "a settings file created after the daemon started is picked up"
 "$binary" --osd brightness 40 >/dev/null 2>&1 || fail "a card could not be asked for on the new file"
 wait_colour "$work/future-card.png" 123456 20000 "the created settings file is in force"
 
+# The card is drawn in the same colour the key HUD's is, and the compositor
+# puts both in one place: let it time out, so what the check reads back from
+# the next screenshot is the HUD and not a card that has not gone yet.
+for i in $(seq 1 30); do
+  grim "$work/future-wait.png" 2>/dev/null || true
+  [[ "$(colour_count "$work/future-wait.png" 123456)" -eq 0 ]] && break
+  sleep 0.2
+done
+
 # The settings start with the key HUD off: no reader is running yet.  A save
 # that turns it on starts one, which reads the recorded device.
 grep -q "key HUD listening to 1 input device" "$work/future.err" &&
   fail "the key reader started while the key HUD was off"
 
 sed 's/#:key-hud? #f/#:key-hud? #t/' "$future" >"$work/settings.tmp"
-cat "$work/settings.tmp" >"$future"
+mv "$work/settings.tmp" "$future"
 wait_colour "$work/future-hud.png" 123456 1000 "a save that turns the key HUD on shows the recorded keys"
 grep -q "key HUD listening to 1 input device" "$work/future.err" ||
   fail "the key reader did not start when the key HUD was turned on"
@@ -619,7 +813,7 @@ ok "turning the key HUD on starts the key reader"
 
 # Turning it off again hides the HUD and retires the reader.
 sed 's/#:key-hud? #t/#:key-hud? #f/' "$future" >"$work/settings.tmp"
-cat "$work/settings.tmp" >"$future"
+mv "$work/settings.tmp" "$future"
 sleep 0.6
 grim "$work/future-after.png" 2>/dev/null || true
 [[ "$(colour_count "$work/future-after.png" 123456)" -eq 0 ]] ||
